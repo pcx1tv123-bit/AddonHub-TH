@@ -25,8 +25,14 @@ AddonHub-TH-Full/
 - JavaScript เดิมทั้งหมด: `assets/js/app.js`
 - พื้นที่ Auth/Database และ private credential storage แยกจากไฟล์หน้าเว็บ
 
-## ข้อจำกัดสำคัญจากต้นฉบับ
-ต้นฉบับยังใช้ localStorage สำหรับสถานะเว็บไซต์ และไม่มี backend ตรวจสอบรหัสผ่านจริง การแยกไฟล์ครั้งนี้คงพฤติกรรมเดิมไว้ ไม่ได้อ้างว่าเป็นระบบบัญชีออนไลน์ที่ปลอดภัยแล้ว ต้องกำหนดผู้ให้บริการ Auth ก่อนเชื่อมบัญชีจริง
+## Google Login + Firebase
+- หน้าเข้าสู่ระบบใช้ Firebase Authentication (Google Provider) เท่านั้น ไม่มีฟอร์มอีเมล/รหัสผ่าน สมัครสมาชิก หรือรีเซ็ตรหัสผ่านแบบเดิม
+- บัญชี Google จะจับคู่กับบัญชี AddonHub เดิมจากอีเมลที่ยืนยันแล้ว และรักษาชื่อ AddonHub เดิมไว้
+- เปลี่ยนชื่อและข้อมูลผู้สร้างได้จากหน้าโปรไฟล์ของบัญชีตัวเอง
+- ข้อมูล Addon และข้อมูลเว็บไซต์ซิงก์ผ่าน Firebase Realtime Database ที่ `addonhub_th/sharedState`
+- ไม่ได้ใช้ Google Drive เป็นฐานข้อมูล และไม่โหลด Firebase Storage SDK
+- วิธีเปิด Google Provider / Authorized Domains ดู `server/auth/README.md`
+- ข้อจำกัด Rules และการย้ายฐานข้อมูลเพื่อบังคับสิทธิ์รายบัญชี ดู `server/database/README.md`
 
 ## การแยกหน้าและการรีเฟรช
 หน้าเว็บแต่ละส่วนมี URL แยกด้วย hash route:

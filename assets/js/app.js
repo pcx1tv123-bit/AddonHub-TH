@@ -211,6 +211,7 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
         }
         // Firebase Realtime Database sync. currentUser is kept locally per browser and is never shared.
         let addonHubDb = null;
+        let addonHubAuth = null;
         let firebaseWriteTimer = null;
         let applyingFirebaseState = false;
         function initAddonHubFirebase() {
@@ -221,9 +222,10 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
                     if (parsedConfig && typeof parsedConfig === 'object') window.ADDONHUB_FIREBASE_CONFIG = parsedConfig;
                 }
                 const cfg = window.ADDONHUB_FIREBASE_CONFIG;
-                if (!cfg || !cfg.apiKey || String(cfg.projectId || '').includes('YOUR_') || !window.firebase?.database) return false;
+                if (!cfg || !cfg.apiKey || String(cfg.projectId || '').includes('YOUR_') || !window.firebase?.database || !window.firebase?.auth) return false;
                 if (!firebase.apps.length) firebase.initializeApp(cfg);
                 addonHubDb = firebase.database();
+                addonHubAuth = firebase.auth();
                 return true;
             } catch (err) {
                 console.warn('Firebase initialization unavailable:', err);
@@ -288,6 +290,8 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
         }
 
         let state = readState();
+        // Never trust a cached browser session; Firebase Auth must re-verify every session.
+        state.currentUser = null;
         let activeMainCat = 'all';
         let activeSubCat = 'all';
         let activeAdminLogTab = 'audit';
@@ -566,7 +570,8 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
             }).format(new Date());
         }
         function isAuthorizedAdmin() {
-            return !!(state.currentUser && state.currentUser.email.toLowerCase() === ADMIN_EMAIL);
+            const verifiedEmail = String(addonHubAuth?.currentUser?.email || '').toLowerCase();
+            return !!(state.currentUser && verifiedEmail === ADMIN_EMAIL && state.currentUser.email.toLowerCase() === ADMIN_EMAIL);
         }
         function isModeratorOrAdmin() {
             if (!state.currentUser) return false;
@@ -1025,100 +1030,86 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
             refreshIcons();
         }
 
-        // ----- Auth Handlers -----
-        function setAuthMode(mode) {
-            ['login', 'register', 'forgot'].forEach(m => {
-                document.getElementById(`form-${m}`).classList.toggle('hidden', m !== mode);
-                const t = document.getElementById(`auth-tab-${m}`);
-                t.className = m === mode
-                    ? 'py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white transition'
-                    : 'py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-white transition';
-            });
-        }
-        function completeLogin(userObj) {
-            if (userObj.banned) { showToast('บัญชีนี้ถูกระงับการใช้งานโดยแอดมิน', 'error'); return; }
-            userObj.loginCount = (userObj.loginCount || 0) + 1;
-            if (!userObj.rank) userObj.rank = userObj.email === ADMIN_EMAIL ? 'admin' : 'member';
-            state.currentUser = userObj;
-            if (!Array.isArray(state.loginLogs)) state.loginLogs = [];
-            state.loginLogs.unshift({
-                id: 'll' + Date.now() + Math.floor(Math.random() * 1000),
-                time: nowStr(),
-                email: userObj.email,
-                name: userObj.name,
-                provider: userObj.provider || 'email',
-                rank: userObj.rank,
-                status: 'สำเร็จ'
-            });
-            if (state.loginLogs.length > 200) state.loginLogs = state.loginLogs.slice(0, 200);
-            writeState(state);
-            addLog(`เข้าสู่ระบบสำเร็จ (${userObj.provider || 'email'})`);
-            applyBranding();
-            showToast(`ยินดีต้อนรับ ${userObj.name}!`, 'success');
-            navigate(isAuthorizedAdmin() ? 'admin' : 'explore');
-        }
-        function handleStandardLogin(e) {
-            e.preventDefault();
-            const email = document.getElementById('login-email').value.trim().toLowerCase();
-            if (document.getElementById('remember-login-email')?.checked) localStorage.setItem(REMEMBERED_EMAIL_KEY, email); else localStorage.removeItem(REMEMBERED_EMAIL_KEY);
-            if (email === ADMIN_EMAIL) {
-                showToast('บัญชีแอดมินต้องเข้าสู่ระบบผ่านปุ่ม Google เท่านั้น', 'warning');
+        // ----- Google-only Firebase Authentication -----
+        function setAuthMode(mode) { /* legacy no-op: password/register modes are retired */ }
+
+        async function signInWithGoogle() {
+            if (!addonHubAuth) {
+                showToast('Firebase Authentication ยังไม่พร้อม กรุณาตรวจสอบ Firebase config และเปิด Google provider', 'error');
                 return;
             }
-            let u = state.users.find(x => x.email.toLowerCase() === email);
-            if (!u) { showToast('ไม่พบบัญชีนี้ กรุณาสมัครสมาชิกใหม่', 'warning'); return; }
-            completeLogin(u);
-        }
-        function handleRegister(e) {
-            e.preventDefault();
-            const name = document.getElementById('reg-name').value.trim();
-            const email = document.getElementById('reg-email').value.trim().toLowerCase();
-            if (email === ADMIN_EMAIL) {
-                showToast('อีเมลนี้สงวนไว้สำหรับ Google Login ของแอดมินเท่านั้น', 'warning');
-                return;
+            try {
+                const provider = new firebase.auth.GoogleAuthProvider();
+                provider.setCustomParameters({ prompt: 'select_account' });
+                await addonHubAuth.signInWithPopup(provider); // onAuthStateChanged handles the signed-in identity
+            } catch (err) {
+                console.error('Google sign-in failed:', err);
+                const messages = {
+                    'auth/popup-closed-by-user': 'คุณปิดหน้าต่างเข้าสู่ระบบก่อนดำเนินการเสร็จ',
+                    'auth/unauthorized-domain': 'โดเมนเว็บไซต์นี้ยังไม่ได้เพิ่มใน Firebase Authentication → Authorized domains',
+                    'auth/operation-not-allowed': 'กรุณาเปิด Google provider ใน Firebase Authentication',
+                    'auth/popup-blocked': 'เบราว์เซอร์บล็อกหน้าต่างเข้าสู่ระบบ กรุณาอนุญาต Popup แล้วลองใหม่'
+                };
+                showToast(messages[err.code] || `เข้าสู่ระบบ Google ไม่สำเร็จ: ${err.message || err.code}`, 'error');
             }
-            if (state.users.some(x => x.email.toLowerCase() === email)) {
-                showToast('อีเมลนี้มีผู้ใช้งานแล้ว', 'warning'); return;
-            }
-            const newUser = { email, name, role: 'user', rank: 'member', provider: 'email', joinedAt: nowStr().slice(0, 10), loginCount: 0, banned: false, favorites: [] };
-            state.users.push(newUser);
-            completeLogin(newUser);
         }
-        function handleForgotPassword(e) {
-            e.preventDefault();
-            showToast('ส่งลิงก์รีเซ็ตรหัสผ่านจำลองไปยังอีเมลของคุณแล้ว', 'success');
-            setAuthMode('login');
-        }
-        function openGoogleLoginModal() {
-            document.getElementById('google-email-input').value = '';
-            document.getElementById('google-name-input').value = '';
-            openModal('modal-google-login');
-        }
-        function handleGoogleLogin(e) {
-            e.preventDefault();
-            const email = document.getElementById('google-email-input').value.trim().toLowerCase();
-            const name = document.getElementById('google-name-input').value.trim() || email.split('@')[0];
-            let u = state.users.find(x => x.email.toLowerCase() === email);
+
+        async function acceptGoogleIdentity(firebaseUser, countLogin = true) {
+            const email = String(firebaseUser?.email || '').trim().toLowerCase();
+            if (!email || !firebaseUser.uid) throw new Error('บัญชี Google ไม่ได้ส่งอีเมลหรือ UID กลับมา');
+            let u = state.users.find(x => String(x.email || '').trim().toLowerCase() === email);
             if (!u) {
+                // New Google account: create once. Existing records with the same email are reused.
                 u = {
-                    email, name,
+                    email,
+                    name: String(firebaseUser.displayName || email.split('@')[0]),
                     role: email === ADMIN_EMAIL ? 'admin' : 'user',
                     rank: email === ADMIN_EMAIL ? 'admin' : 'member',
-                    provider: 'google',
-                    joinedAt: nowStr().slice(0, 10),
-                    loginCount: 0,
-                    banned: false,
-                    favorites: []
+                    provider: 'google', firebaseUid: firebaseUser.uid,
+                    joinedAt: nowStr().slice(0, 10), loginCount: 0,
+                    banned: false, favorites: []
                 };
                 state.users.push(u);
             } else {
-                u.role = email === ADMIN_EMAIL ? 'admin' : 'user';
-                if (email === ADMIN_EMAIL) u.rank = 'admin';
+                // Preserve the established AddonHub display name and account data.
+                u.firebaseUid = firebaseUser.uid;
+                u.provider = 'google';
+                if (email === ADMIN_EMAIL) { u.role = 'admin'; u.rank = 'admin'; }
             }
-            closeModal('modal-google-login');
-            completeLogin(u);
+            if (u.banned) {
+                await addonHubAuth.signOut();
+                showToast('บัญชีนี้ถูกระงับการใช้งานโดยแอดมิน', 'error');
+                return;
+            }
+            state.currentUser = u;
+            if (countLogin) {
+                u.loginCount = (Number(u.loginCount) || 0) + 1;
+                if (!Array.isArray(state.loginLogs)) state.loginLogs = [];
+                state.loginLogs.unshift({ id: 'll' + Date.now(), time: nowStr(), email: u.email, name: u.name, provider: 'google', rank: u.rank, status: 'สำเร็จ' });
+                state.loginLogs = state.loginLogs.slice(0, 200);
+            }
+            writeState(state);
+            addLog('เข้าสู่ระบบสำเร็จ (Google)');
+            applyBranding();
+            if (countLogin) showToast(`ยินดีต้อนรับ ${u.name}!`, 'success');
+            if (countLogin || getPageFromUrl() === 'auth') navigate(isAuthorizedAdmin() ? 'admin' : 'explore');
         }
-        function logout() {
+
+        function completeLogin(userObj) {
+            // Kept for legacy internal callers; Firebase Auth is the only accepted identity source.
+            if (!addonHubAuth?.currentUser || addonHubAuth.currentUser.email?.toLowerCase() !== String(userObj?.email || '').toLowerCase()) {
+                showToast('กรุณาเข้าสู่ระบบด้วย Google ก่อน', 'warning'); return;
+            }
+            acceptGoogleIdentity(addonHubAuth.currentUser);
+        }
+        function handleStandardLogin(e) { e?.preventDefault?.(); showToast('ระบบใช้ Google Login เท่านั้น', 'info'); }
+        function handleRegister(e) { e?.preventDefault?.(); showToast('สมัครสมาชิกด้วยปุ่มเข้าสู่ระบบ Google', 'info'); }
+        function handleForgotPassword(e) { e?.preventDefault?.(); showToast('บัญชี Google จัดการรหัสผ่านผ่าน Google โดยตรง', 'info'); }
+        function openGoogleLoginModal() { signInWithGoogle(); }
+        function handleGoogleLogin(e) { e?.preventDefault?.(); signInWithGoogle(); }
+
+        async function logout() {
+            try { if (addonHubAuth) await addonHubAuth.signOut(); } catch (err) { console.warn('Firebase sign-out failed', err); }
             addLog('ออกจากระบบ');
             state.currentUser = null;
             writeState(state);
@@ -1956,7 +1947,7 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
         function renderAdminFirebaseSettings() {
             if (!isAuthorizedAdmin()) return;
             const cfg = window.ADDONHUB_FIREBASE_CONFIG || {};
-            const fields = ['apiKey','authDomain','databaseURL','projectId','storageBucket','messagingSenderId','appId'];
+            const fields = ['apiKey','authDomain','databaseURL','projectId','messagingSenderId','appId'];
             fields.forEach(key => { const input = document.getElementById(`admin-firebase-${key}`); if (input) input.value = cfg[key] || ''; });
             const status = document.getElementById('admin-firebase-status');
             if (status) status.textContent = addonHubDb ? 'เชื่อมต่อ Firebase แล้วในหน้านี้' : 'ยังไม่ได้เชื่อมต่อ หรือยังไม่ได้บันทึกการตั้งค่า';
@@ -1967,7 +1958,7 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
             if (event) event.preventDefault();
             if (!isAuthorizedAdmin()) { showToast('ไม่มีสิทธิ์ตั้งค่า Firebase', 'error'); return; }
             const config = {};
-            ['apiKey','authDomain','databaseURL','projectId','storageBucket','messagingSenderId','appId'].forEach(key => {
+            ['apiKey','authDomain','databaseURL','projectId','messagingSenderId','appId'].forEach(key => {
                 config[key] = String(document.getElementById(`admin-firebase-${key}`)?.value || '').trim();
             });
             if (!config.apiKey || !config.projectId || config.projectId.includes('YOUR_')) { showToast('กรุณากรอก Firebase API Key และ Project ID ให้ถูกต้อง', 'warning'); return; }
@@ -2492,11 +2483,8 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
         // ----- Boot -----
         window.onload = function () {
             applySavedTheme();
-            const rememberedEmail = localStorage.getItem(REMEMBERED_EMAIL_KEY);
-            if (rememberedEmail && document.getElementById('login-email')) { document.getElementById('login-email').value = rememberedEmail; const rememberBox = document.getElementById('remember-login-email'); if (rememberBox) rememberBox.checked = true; }
             applyBranding();
             applyLoadingBranding();
-            setAuthMode('login');
             setMainCategory('all');
             renderSubCategoryPills();
             renderExploreGrid();
@@ -2521,7 +2509,7 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
             // Close modals on Escape key
             document.addEventListener('keydown', (e) => {
                 if (e.key === 'Escape') {
-                    ['modal-lightbox', 'modal-report', 'modal-edit-addon', 'modal-detail', 'modal-google-login', 'modal-creator-profile'].forEach(closeModal);
+                    ['modal-lightbox', 'modal-report', 'modal-edit-addon', 'modal-detail', 'modal-creator-profile'].forEach(closeModal);
                     toggleNotifDropdown(false);
                 }
             });
@@ -2538,5 +2526,26 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
 
             showLoader('กำลังเข้าสู่ AddonHub TH...', 400);
             refreshIcons();
-            if (initAddonHubFirebase()) loadFirebaseState();
+            if (initAddonHubFirebase()) {
+                loadFirebaseState();
+                let initialAuthState = true;
+                addonHubAuth.onAuthStateChanged(async firebaseUser => {
+                    const shouldCountLogin = !initialAuthState;
+                    initialAuthState = false;
+                    if (!firebaseUser) {
+                        state.currentUser = null; applyBranding();
+                        if (getPageFromUrl() === 'dashboard' || getPageFromUrl() === 'admin') navigate('explore', true);
+                        return;
+                    }
+                    try {
+                        const snapshot = await addonHubDb.ref('addonhub_th/sharedState').once('value');
+                        const remote = snapshot.val();
+                        if (remote && typeof remote === 'object') Object.assign(state, remote, { currentUser: null });
+                        await acceptGoogleIdentity(firebaseUser, shouldCountLogin);
+                    }
+                    catch (err) { console.error('Unable to map Google account:', err); showToast('ไม่สามารถเชื่อมบัญชี Google กับข้อมูล AddonHub ได้', 'error'); }
+                });
+            } else {
+                showToast('ยังไม่ได้เชื่อม Firebase Authentication / Realtime Database', 'warning');
+            }
         };
