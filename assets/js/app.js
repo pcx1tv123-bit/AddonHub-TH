@@ -1211,8 +1211,8 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
                             ${tagsHTML ? `<div class="flex flex-wrap gap-1.5 pt-0.5">${tagsHTML}</div>` : ''}
                         </div>
                         <div class="flex items-center justify-between pt-2 border-t border-indigo-500/15 text-xs text-slate-300">
-                            <span class="flex items-center gap-1"><i data-lucide="download" class="w-3.5 h-3.5 text-sky-400"></i> ${a.downloads.toLocaleString()}</span>
-                            <span class="flex items-center gap-1"><i data-lucide="star" class="w-3.5 h-3.5 text-amber-400 fill-amber-400"></i> ${avg.toFixed(1)} (${a.reviews.length})</span>
+                            <span class="flex items-center gap-1"><i data-lucide="download" class="w-3.5 h-3.5 text-sky-400"></i> ${(Number(a.downloads) || 0).toLocaleString()}</span>
+                            <span class="flex items-center gap-1"><i data-lucide="star" class="w-3.5 h-3.5 text-amber-400 fill-amber-400"></i> ${(Number(avg) || 0).toFixed(1)} (${Array.isArray(a.reviews) ? a.reviews.length : 0})</span>
                         </div>
                     </div>
                 </div>`;
