@@ -9,3 +9,9 @@ const firebaseConfig = {
 };
 
 window.firebaseConfig = firebaseConfig;
+window.FIREBASE_CONFIG = firebaseConfig;
+
+// สั่ง Initialize Firebase อัตโนมัติ (กรณี index.html โหลด Firebase SDK แบบ compat)
+if (typeof firebase !== "undefined" && firebase.apps && firebase.apps.length === 0) {
+  firebase.initializeApp(firebaseConfig);
+}
