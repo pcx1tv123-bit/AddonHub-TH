@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+<html lang="th" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ศูนย์รวม Picular & Addon</title>
+
+    <link rel="icon" href="https://i.pinimg.com/736x/c9/9e/05/c99e05722183c750a1bbb02cd1a8caaa.jpg" type="image/png">
+    
+    <!-- Tailwind CDN: development only; run the production build before deployment. -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Kanit -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- ======================================================= -->
+    <!-- ANIMATED LOADING OVERLAY                                -->
+    <!-- ======================================================= -->
+    <div id="loading-overlay" class="fixed inset-0 z-[100] bg-[#0b0c18]/95 backdrop-blur-md flex flex-col items-center justify-center gap-4 transition-opacity duration-300" aria-live="polite" aria-busy="true">
+        <div id="loading-brand-icon" class="w-20 h-20 rounded-2xl border border-indigo-300/30 bg-indigo-500/15 shadow-2xl shadow-indigo-900/30 flex items-center justify-center overflow-hidden">
+            <div class="cube-loader"></div>
+        </div>
+        <div class="text-amber-300 font-semibold tracking-wide text-sm text-center px-5" id="loading-text">กำลังโหลด AddonHub TH...</div>
+        <div class="w-36 h-1 rounded-full bg-white/10 overflow-hidden"><div class="h-full w-1/2 rounded-full bg-gradient-to-r from-indigo-400 to-amber-300 animate-pulse"></div></div>
+    </div>
+
+    <!-- ======================================================= -->
+    <!-- TOAST NOTIFICATIONS                                     -->
+    <!-- ======================================================= -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-[90] flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none"></div>
+
+    <!-- ======================================================= -->
+    <!-- TOP ANNOUNCEMENT BANNER (Editable via Admin CMS)        -->
+    <!-- ======================================================= -->
+    <div id="announcement-bar" class="bg-gradient-to-r from-indigo-950/90 via-[#1b1840]/90 to-amber-950/60 border-b border-indigo-500/25 text-indigo-100 text-xs py-1.5 px-4 text-center flex items-center justify-center gap-2">
+        <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-400 shrink-0"></i>
+        <span id="site-announcement-text">ยินดีต้อนรับสู่ AddonHub TH — ศูนย์รวม Addon, Picular!</span>
+    </div>
+
+    <!-- ======================================================= -->
+    <!-- FLOATING TRANSLUCENT GLASS HEADER                       -->
+    <!-- ======================================================= -->
+    <header class="sticky top-0 z-40 bg-[#0b0c18]/80 backdrop-blur-xl border-b border-indigo-500/15">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+            <!-- Brand Logo & Title -->
+            <button onclick="navigate('explore')" class="flex items-center gap-3 text-left group shrink-0">
+                <div id="header-logo-wrap" class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500/25 to-amber-500/20 border border-indigo-400/40 flex items-center justify-center overflow-hidden shadow-lg shadow-indigo-950/60">
+                    <i data-lucide="box" class="w-5 h-5 text-amber-300"></i>
+                </div>
+                <div>
+                    <div id="header-site-title" class="font-bold text-white text-base sm:text-lg leading-tight group-hover:text-amber-300 transition">AddonHub TH</div>
+                    <div id="header-site-subtitle" class="text-[11px] text-indigo-200/70 leading-tight hidden sm:block">ศูนย์รวม Picular, Mod Java & Addon</div>
+                </div>
+            </button>
+
+            <!-- Navigation Links -->
+            <nav class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto">
+                <button onclick="navigate('explore')" id="nav-explore" class="nav-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-medium border border-transparent text-indigo-200/80 hover:text-amber-300 hover:bg-indigo-500/15 flex items-center gap-1.5 transition shrink-0">
+                    <i data-lucide="compass" class="w-4 h-4"></i>
+                    <span class="hidden md:inline">หลัก</span>
+                </button>
+                
+                <button onclick="navigate('team')" id="nav-team" class="nav-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-medium border border-transparent text-indigo-200/80 hover:text-amber-300 hover:bg-indigo-500/15 flex items-center gap-1.5 transition shrink-0">
+                    <i data-lucide="compass" class="w-4 h-4"></i>
+                    <span class="hidden md:inline">ชุมชน</span>
+                </button>
+                <button onclick="navigate('dashboard')" id="nav-dashboard" class="nav-btn hidden px-3 py-2 rounded-xl text-xs sm:text-sm font-medium border border-transparent text-indigo-200/80 hover:text-amber-300 hover:bg-indigo-500/15 flex items-center gap-1.5 transition shrink-0">
+                    <i data-lucide="user-circle" class="w-4 h-4"></i>
+                    <span class="hidden md:inline">โปรไฟล์</span>
+                </button>
+                <!-- Admin Button: STRICTLY visible ONLY to stu69319011814@lannapoly.ac.th -->
+                <button onclick="navigate('admin')" id="nav-admin" class="nav-btn hidden px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-amber-500/15 border border-amber-400/35 text-amber-300 hover:bg-amber-500/25 flex items-center gap-1.5 transition shrink-0">
+                    <i data-lucide="shield-check" class="w-4 h-4"></i>
+                    <span class="hidden md:inline">แอดมิน</span>
+                </button>
+            </nav>
+
+            <!-- Auth Area & Notification Bell -->
+            <div class="flex items-center gap-2 shrink-0">
+                <div id="header-auth-area" class="flex items-center gap-2 shrink-0"></div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Notification Dropdown (Fixed Positioned Panel) -->
+    <div id="notif-dropdown" class="hidden fixed top-20 right-4 z-[80] w-80 max-w-[calc(100vw-2rem)] studio-panel rounded-2xl p-4 space-y-3 shadow-2xl border border-indigo-400/35 fade-in">
+        <div class="flex items-center justify-between border-b border-indigo-500/20 pb-2">
+            <h4 class="text-sm font-bold text-white flex items-center gap-1.5">
+                <i data-lucide="bell" class="w-4 h-4 text-amber-400"></i> การแจ้งเตือน
+            </h4>
+            <div class="flex items-center gap-2">
+                <span class="text-[10px] text-slate-500">กดรายการเพื่อเปิดดู</span>
+                <button onclick="toggleNotifDropdown(false)" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+        </div>
+        <div id="notif-list" class="space-y-2 max-h-72 overflow-y-auto pr-1"></div>
+    </div>
+
+    <!-- ======================================================= -->
+    <!-- MAIN CONTENT CONTAINER                                  -->
+    <!-- ======================================================= -->
+    <main class="flex-1 w-full">
+
+        <!-- =================================================== -->
+        <!-- PAGE 1: AUTHENTICATION (No quick demo buttons)      -->
+        <!-- =================================================== -->
+        <section id="page-auth" class="hidden fade-in max-w-md mx-auto px-4 py-10">
+            <div class="studio-panel rounded-3xl p-6 sm:p-8 space-y-6">
+                <div class="text-center space-y-2">
+                    <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-indigo-500/25 to-amber-500/20 border border-indigo-400/40 flex items-center justify-center">
+                        <i data-lucide="key-round" class="w-6 h-6 text-amber-300"></i>
+                    </div>
+                    <h1 class="text-xl font-bold text-white" id="auth-heading">เข้าสู่ระบบ AddonHub TH</h1>
+                    <p class="text-xs text-indigo-200/70">เข้าสู่ระบบเพื่อดาวน์โหลด บันทึกที่ชอบ อัปโหลด รีวิว และแจ้งปัญหา</p>
+                </div>
+
+                <!-- Auth Mode Switcher -->
+                <div class="grid grid-cols-3 gap-1 bg-[#0b0c18] p-1 rounded-xl border border-indigo-500/20">
+                    <button type="button" onclick="setAuthMode('login')" id="auth-tab-login" class="py-1.5 rounded-lg text-xs font-medium transition">เข้าสู่ระบบ</button>
+                    <button type="button" onclick="setAuthMode('register')" id="auth-tab-register" class="py-1.5 rounded-lg text-xs font-medium transition">สมัครสมาชิก</button>
+                    <button type="button" onclick="setAuthMode('forgot')" id="auth-tab-forgot" class="py-1.5 rounded-lg text-xs font-medium transition">ลืมรหัสผ่าน</button>
+                </div>
+
+                <!-- Login Form -->
+                <form id="form-login" onsubmit="handleStandardLogin(event)" class="space-y-4">
+                    <div>
+                        <label class="block text-xs text-slate-300 mb-1">อีเมล</label>
+                        <input id="login-email" type="email" required placeholder="your@email.com" class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-amber-400">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-300 mb-1">รหัสผ่าน</label>
+                        <input id="login-password" type="password" required placeholder="••••••••" class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-amber-400">
+                    </div>
+                    <label class="flex items-center gap-2 text-xs text-slate-400"><input id="remember-login-email" type="checkbox" checked class="accent-amber-400"> จดจำอีเมลนี้ในอุปกรณ์นี้</label>
+                    <button type="submit" class="w-full py-2.5 rounded-xl studio-btn-primary text-white font-semibold text-sm">เข้าสู่ระบบ</button>
+                </form>
+
+                <!-- Register Form -->
+                <form id="form-register" onsubmit="handleRegister(event)" class="hidden space-y-4">
+                    <div>
+                        <label class="block text-xs text-slate-300 mb-1">ชื่อที่แสดง (Username)</label>
+                        <input id="reg-name" type="text" required placeholder="เช่น SteveTH" class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-amber-400">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-300 mb-1">อีเมล</label>
+                        <input id="reg-email" type="email" required placeholder="your@email.com" class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-amber-400">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-300 mb-1">รหัสผ่าน</label>
+                        <input id="reg-password" type="password" required minlength="4" placeholder="อย่างน้อย 4 ตัวอักษร" class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-amber-400">
+                    </div>
+                    <button type="submit" class="w-full py-2.5 rounded-xl studio-btn-primary text-white font-semibold text-sm">สมัครสมาชิก</button>
+                </form>
+
+                <!-- Forgot Password Form -->
+                <form id="form-forgot" onsubmit="handleForgotPassword(event)" class="hidden space-y-4">
+                    <div>
+                        <label class="block text-xs text-slate-300 mb-1">กรอกอีเมลที่ใช้สมัคร</label>
+                        <input id="forgot-email" type="email" required placeholder="your@email.com" class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-amber-400">
+                    </div>
+                    <button type="submit" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold text-sm transition">ส่งลิงก์รีเซ็ตรหัสผ่าน</button>
+                </form>
+
+                <div class="relative flex items-center py-1">
+                    <div class="flex-grow border-t border-indigo-500/20"></div>
+                    <span class="shrink mx-3 text-[11px] text-slate-400">หรือดำเนินการต่อด้วย</span>
+                    <div class="flex-grow border-t border-indigo-500/20"></div>
+                </div>
+
+                <!-- Google Sign-In (Enforces Admin Email Lock) -->
+                <button type="button" onclick="openGoogleLoginModal()" class="w-full py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-900 font-semibold text-sm flex items-center justify-center gap-2.5 transition">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24">
+                        <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                        <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                        <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+                        <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+                    </svg>
+                    เข้าสู่ระบบด้วย Google
+                </button>
+                <p class="text-[11px] text-center text-slate-400">
+                    หมายเหตุ: สิทธิ์แอดมินสงวนไว้เฉพาะบัญชี Google ที่ได้รับอนุญาตเท่านั้น
+                </p>
+
+                <div class="pt-1 text-center">
+                    <button type="button" onclick="navigate('explore')" class="text-xs text-amber-300 hover:underline">
+                        เข้าดูรายละเอียดในโหมดผู้เยี่ยมชม (Guest) →
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- =================================================== -->
+        <!-- PAGE 2: EXPLORE WITH FULL-BLEED NIGHT STUDIO HERO   -->
+        <!-- =================================================== -->
+        <section id="page-explore" class="hidden fade-in">
+            <!-- FULL-BLEED REFERENCE-MATCHED HERO POSTER -->
+            <div class="relative w-full min-h-[430px] sm:min-h-[520px] lg:min-h-[580px] overflow-hidden border-b border-indigo-500/20 hero-default-bg flex flex-col justify-between">
+                <!-- Optional Uploaded Custom Hero Background Image -->
+                <img id="hero-bg-img" src="" alt="Hero Background" class="hidden absolute inset-0 w-full h-full object-cover object-center">
+
+                <!-- Atmospheric Night Studio Illustration -->
+                <div id="hero-default-art" class="absolute inset-0 pointer-events-none overflow-hidden">
+                    <div class="hidden md:block absolute top-10 right-[14%] w-52 h-44 lg:w-72 lg:h-60 rounded-2xl border-4 border-indigo-900/80 bg-gradient-to-b from-blue-950/90 via-indigo-900/70 to-slate-950/90 shadow-2xl overflow-hidden">
+                        <div class="absolute top-6 right-10 w-10 h-10 rounded-full bg-sky-200 shadow-[0_0_40px_14px_rgba(125,211,252,0.55)]"></div>
+                        <div class="absolute bottom-0 left-4 w-8 h-16 bg-indigo-950/90 rounded-t-sm"></div>
+                        <div class="absolute bottom-0 left-14 w-12 h-24 bg-slate-900/95 rounded-t-sm"></div>
+                        <div class="absolute bottom-0 right-12 w-10 h-20 bg-indigo-950/90 rounded-t-sm"></div>
+                        <div class="absolute bottom-0 right-2 w-7 h-12 bg-slate-900/95 rounded-t-sm"></div>
+                        <div class="absolute top-5 left-4 rotate-[-6deg] px-2 py-1 rounded bg-amber-400 text-[9px] font-bold text-slate-950 shadow">APP Studio</div>
+                    </div>
+                    <div class="hidden sm:block absolute bottom-0 right-[8%] w-72 h-56 lg:w-96 lg:h-64 rounded-t-3xl bg-gradient-to-tr from-slate-900/90 via-indigo-950/75 to-amber-500/20 border-t border-l border-r border-indigo-400/20 shadow-[0_-20px_80px_rgba(245,158,11,0.18)]">
+                        <div class="w-40 h-28 lg:w-52 lg:h-36 mx-auto mt-10 rounded-xl border-2 border-indigo-300/30 bg-gradient-to-br from-sky-900/60 via-indigo-900/60 to-amber-500/25 shadow-[0_0_35px_rgba(56,189,248,0.28)] flex items-center justify-center">
+                            <span class="text-white/80 font-extrabold text-xl tracking-wider drop-shadow">2026</span>
+                        </div>
+                        <div class="w-48 h-4 mx-auto mt-3 rounded-full bg-indigo-950/90 border border-indigo-400/20"></div>
+                    </div>
+                    <div class="absolute top-16 left-[44%] w-1.5 h-1.5 rounded-full bg-amber-300/80 shadow-[0_0_12px_#fcd34d]"></div>
+                    <div class="absolute top-32 left-[52%] w-1 h-1 rounded-full bg-sky-300/80"></div>
+                </div>
+
+                <!-- Left-Side Dark Contrast Gradient Overlay -->
+                <div class="absolute inset-0 bg-gradient-to-r from-[#0b0c18]/95 via-[#0b0c18]/72 to-[#0b0c18]/20"></div>
+                <div class="absolute inset-0 bg-gradient-to-t from-[#0b0c18] via-transparent to-[#0b0c18]/35"></div>
+
+                <!-- Hero Content Wrapper -->
+                <div class="relative z-10 max-w-7xl w-full mx-auto px-5 sm:px-8 py-8 sm:py-10 flex-1 flex flex-col justify-between gap-10">
+                    <!-- Top-Left Corner Badge -->
+                    <div class="flex items-start justify-between gap-4">
+                        <div class="flex items-center gap-3">
+                            <div id="hero-corner-icon-wrap" class="flex items-center gap-1.5 shrink-0">
+                                <span class="w-2.5 h-2.5 rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.8)]"></span>
+                                <span class="w-2.5 h-2.5 rounded-full bg-white/85"></span>
+                            </div>
+                            <div id="hero-corner-label" class="text-white text-xs sm:text-sm font-bold leading-tight whitespace-pre-line tracking-wide">ADDONHUB
+design2026 ↘</div>
+                        </div>
+                    </div>
+
+                    <!-- Left-Middle Giant Typography Block -->
+                    <div class="max-w-xl space-y-3 sm:space-y-4">
+                        <p id="hero-greeting" class="text-indigo-100/90 text-xs sm:text-sm font-medium whitespace-pre-line leading-relaxed">Hello,
+welcome to enjoy our addons.</p>
+                        <div>
+                            <div id="hero-big-year" class="text-5xl sm:text-7xl font-extrabold text-white tracking-tight leading-none drop-shadow-[0_4px_24px_rgba(99,102,241,0.45)]">2026</div>
+                            <h1 id="hero-headline" class="text-2xl sm:text-4xl lg:text-5xl font-extrabold text-white mt-1 leading-tight drop-shadow">AddonHub TH แหล่งรวมมอด</h1>
+                        </div>
+                        <p id="hero-description" class="text-slate-300/90 text-xs sm:text-sm leading-relaxed max-w-md">
+                            ศูนย์รวม Addon, Picular (พิกูล่า) และ Mod Java คุณภาพสำหรับผู้เล่นและนักสร้างไทย เผยแพร่ได้ทันที พร้อมระบบยศ รีวิว ดาวน์โหลด และแจ้งปัญหาแบบครบวงจร
+                        </p>
+                        <div id="hero-tagline" class="text-[11px] sm:text-xs text-amber-300/90 tracking-[0.28em] uppercase font-medium pt-1">
+                            สร้างสรรค์ · แบ่งปัน · ดาวน์โหลดได้อย่างมั่นใจ
+                        </div>
+                    </div>
+
+                    <!-- Bottom Row: Slash-Separated Quick Filters + Copyright -->
+                    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pt-2 text-[11px] sm:text-xs">
+                        <div id="hero-quick-filters" class="flex flex-wrap items-center gap-x-2 gap-y-1 text-indigo-200/75">
+                            <button onclick="quickFilterFromHero('all','all')" class="hover:text-amber-300 transition font-medium">ทั้งหมด</button>
+                            <span class="text-indigo-500/70">/</span>
+                            <button onclick="quickFilterFromHero('admin_picks','all')" class="hover:text-amber-300 transition font-medium">แนะนำ</button>
+                            <span class="text-indigo-500/70">/</span>
+                            <button onclick="quickFilterFromHero('all','Addon (ทั่วไป)')" class="hover:text-amber-300 transition font-medium">Addon</button>
+                            <span class="text-indigo-500/70">/</span>
+                            <button onclick="quickFilterFromHero('all','Picular (พิกูล่า)')" class="hover:text-amber-300 transition font-medium">Picular</button>
+                            <span class="text-indigo-500/70">/</span>
+                            <button onclick="quickFilterFromHero('all','Mod Java')" class="hover:text-amber-300 transition font-medium">Mod Java</button>
+                            <span class="text-indigo-500/70">/</span>
+                            <button onclick="quickFilterFromHero('all','เว็บ (Website)')" class="hover:text-amber-300 transition font-medium">เว็บ</button>
+                            <span class="text-indigo-500/70">/</span>
+                            
+                        </div>
+                        <div id="hero-copyright" class="text-indigo-200/60 font-medium">Copyright 2026 © AddonHub TH</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- EXPLORE CATALOG SECTION -->
+            <div id="explore-catalog" class="max-w-7xl mx-auto px-4 py-8 space-y-5">
+                <!-- Clean Header & Main Category Tabs -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-indigo-500/20 pb-4">
+                    <div class="flex items-center gap-2 bg-[#13152a] p-1 rounded-xl border border-indigo-500/25 w-fit">
+                        <button onclick="setMainCategory('all')" id="main-cat-all" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition">ทั้งหมด</button>
+                        <button onclick="setMainCategory('admin_picks')" id="main-cat-picks" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition">
+                            <span>⭐</span> แนะนำ
+                        </button>
+                    </div>
+
+                    <!-- Search, Version & Sort Controls -->
+                    <div class="flex flex-wrap items-center gap-2 flex-1 sm:justify-end">
+                        <div class="relative flex-1 min-w-[200px] max-w-xs">
+                            <i data-lucide="search" class="w-4 h-4 text-indigo-300/70 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                            <input id="explore-search" oninput="renderExploreGrid()" type="text" placeholder="ค้นหาชื่อ, #แท็ก, ผู้สร้าง..." class="w-full bg-[#13152a] border border-indigo-500/25 rounded-xl pl-9 pr-3 py-2 text-xs sm:text-sm text-white outline-none focus:border-amber-400">
+                        </div>
+                        <select id="explore-version" onchange="renderExploreGrid()" class="bg-[#13152a] border border-indigo-500/25 rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-200 outline-none focus:border-amber-400"></select>
+                        <select id="explore-sort" onchange="renderExploreGrid()" class="bg-[#13152a] border border-indigo-500/25 rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-200 outline-none focus:border-amber-400">
+                            <option value="newest">ล่าสุด</option>
+                            <option value="downloads">ยอดดาวน์โหลดสูงสุด</option>
+                            <option value="rating">คะแนนรีวิวสูงสุด</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Dynamic Sub-category / Type Filter Pills -->
+                <div id="explore-subcats" class="flex flex-wrap items-center gap-2"></div>
+
+                <!-- Addon Cards Grid -->
+                <div id="explore-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5"></div>
+            </div>
+
+        </section>
+
+        <!-- =================================================== -->
+<!-- PAGE 2A: DEDICATED TEAM & DISCORD PAGE              -->
+<!-- =================================================== -->
+<section id="page-team" class="hidden fade-in w-full">
+
+    <div class="max-w-7xl mx-auto px-4 pt-5 pb-6">
+        <div class="studio-panel rounded-3xl p-5 sm:p-6 space-y-4">
+            <div class="flex items-center justify-between gap-3 border-b border-indigo-500/20 pb-3">
+                <div>
+                    <div class="text-[10px] uppercase tracking-widest text-amber-300 font-bold">AddonHub Community</div>
+                    <h2 class="text-xl sm:text-2xl font-extrabold text-white">ประกาศและข่าวสาร</h2>
+                    <p class="text-xs text-indigo-200/70 mt-1">ข่าวอัปเดต กิจกรรม และประกาศสำคัญจากทีมงาน</p>
+                </div>
+                <i data-lucide="megaphone" class="w-7 h-7 text-amber-300"></i>
+            </div>
+            <div id="community-announcements" class="grid md:grid-cols-2 gap-3">
+                <div class="text-xs text-slate-400 py-4">ยังไม่มีประกาศจากทีมงาน</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SECTION 2: TOP CREATORS & RECENTLY VIEWED -->
+    <div class="max-w-7xl mx-auto px-4 pb-8 grid lg:grid-cols-12 gap-6">
+        <!-- Top 3 Creators Leaderboard -->
+        <div class="lg:col-span-5 studio-panel rounded-3xl p-5 sm:p-6 space-y-4">
+            <div class="flex items-center justify-between border-b border-indigo-500/20 pb-3">
+                <h3 class="text-base font-bold text-white flex items-center gap-2">
+                    <i data-lucide="trophy" class="w-5 h-5 text-amber-400"></i> นักสร้างยอดนิยม
+                </h3>
+                <span class="text-[11px] text-amber-300/90">ยอดโหลดสูงสุด</span>
+            </div>
+            <div id="top-creators-list" class="space-y-2.5"></div>
+        </div>
+        <div class="lg:col-span-5 studio-panel rounded-3xl p-5 sm:p-6 space-y-4">
+            <div class="flex items-center justify-between border-b border-indigo-500/20 pb-3">
+                <h3 class="text-base font-bold text-white flex items-center gap-2"><i data-lucide="users-round" class="w-5 h-5 text-amber-400"></i> นักสร้างผู้ติดตามมากที่สุด</h3>
+                <span class="text-[11px] text-amber-300/90">ผู้ติดตามสูงสุด</span>
+            </div>
+            <div id="most-followed-creators-list" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Recently Viewed Addons -->
+        <div class="lg:col-span-7 studio-panel rounded-3xl p-5 sm:p-6 space-y-4">
+            <div class="flex items-center justify-between border-b border-indigo-500/20 pb-3">
+                <h3 class="text-base font-bold text-white flex items-center gap-2">
+                    <i data-lucide="clock" class="w-5 h-5 text-sky-400"></i> ดูล่าสุด
+                </h3>
+                <button onclick="clearRecentlyViewed()" class="text-[11px] text-rose-400 hover:underline">
+                    ล้างประวัติ
+                </button>
+            </div>
+            <div id="recently-viewed-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+        </div>
+    </div> <!-- [แก้ไขแล้ว] ปิด div ของ Grid 12 คอลัมน์ -->
+
+    <!-- SECTION 3: FAQ / INSTALLATION GUIDE ACCORDION -->
+    <div id="faq-section" class="max-w-7xl mx-auto px-4 pb-10 space-y-5">
+        <div class="border-b border-indigo-500/20 pb-3">
+            <h2 class="text-xl sm:text-2xl font-bold text-white flex items-center gap-2">
+                <i data-lucide="help-circle" class="w-6 h-6 text-emerald-400"></i> คำถามที่พบบ่อย & วิธีติดตั้ง
+            </h2>
+            <p class="text-xs sm:text-sm text-indigo-200/70 mt-0.5">
+                คู่มือพื้นฐานสำหรับมือใหม่ในการติดตั้ง Addon, Picular และ Mod Java
+            </p>
+        </div>
+
+        <div class="grid md:grid-cols-3 gap-4" id="faq-accordion">
+            <!-- FAQ 0: Bedrock -->
+            <div class="studio-panel rounded-2xl p-4 space-y-2">
+                <button type="button" onclick="toggleFaq(0)" class="w-full flex items-center justify-between gap-2 text-left font-bold text-sm text-white">
+                    <span class="flex items-center gap-2">
+                        <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px]">Bedrock</span>
+                        วิธีลง Addon (มือถือ/คอม)
+                    </span>
+                    <i data-lucide="chevron-down" id="faq-icon-0" class="w-4 h-4 text-amber-400 transition-transform"></i>
+                </button>
+                <div id="faq-body-0" class="text-xs text-slate-300 leading-relaxed pt-2 border-t border-indigo-500/15">
+                    1. ดาวน์โหลดไฟล์นามสกุล <code>.mcaddon</code> หรือ <code>.mcpack</code><br>
+                    2. กดเปิดไฟล์ด้วยเกม Minecraft โดยตรง<br>
+                    3. เข้าตั้งค่าโลก (Edit World) แล้วเปิดใช้งานทั้ง Resource Packs และ Behavior Packs พร้อมเปิด Experiments หากมอดระบุไว้
+                </div>
+            </div>
+
+            <!-- FAQ 1: Picular -->
+            <div class="studio-panel rounded-2xl p-4 space-y-2">
+                <button type="button" onclick="toggleFaq(1)" class="w-full flex items-center justify-between gap-2 text-left font-bold text-sm text-white">
+                    <span class="flex items-center gap-2">
+                        <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px]">Picular</span>
+                        Picular คืออะไรและลงยังไง?
+                    </span>
+                    <i data-lucide="chevron-down" id="faq-icon-1" class="w-4 h-4 text-amber-400 transition-transform"></i>
+                </button>
+                <div id="faq-body-1" class="text-xs text-slate-300 leading-relaxed pt-2 border-t border-indigo-500/15">
+                    แพ็กเสริมสไตล์ไทยที่รวมไอเทม ระบบ หรือ UI ภาษาไทยไว้ในชุดเดียว สามารถติดตั้งเหมือน Addon ทั่วไป โดยควรตรวจสอบเวอร์ชันเกมในรายละเอียดผลงานให้ตรงกับเครื่องของคุณก่อนเสมอ
+                </div>
+            </div>
+
+            <!-- FAQ 2: Java -->
+            <div class="studio-panel rounded-2xl p-4 space-y-2">
+                <button type="button" onclick="toggleFaq(2)" class="w-full flex items-center justify-between gap-2 text-left font-bold text-sm text-white">
+                    <span class="flex items-center gap-2">
+                        <span class="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[10px]">Java</span>
+                        วิธีลง Mod Java Edition
+                    </span>
+                    <i data-lucide="chevron-down" id="faq-icon-2" class="w-4 h-4 text-amber-400 transition-transform"></i>
+                </button>
+                <div id="faq-body-2" class="text-xs text-slate-300 leading-relaxed pt-2 border-t border-indigo-500/15">
+                    1. ติดตั้งตัวโหลดมอด เช่น Fabric หรือ Forge ให้ตรงเวอร์ชัน<br>
+                    2. ดาวน์โหลดไฟล์มอดนามสกุล <code>.jar</code><br>
+                    3. นำไฟล์ไปวางไว้ในโฟลเดอร์ <code>.minecraft/mods</code> แล้วเข้าเกมผ่านโปรไฟล์ Fabric/Forge ได้เลย
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SECTION 4: DISCORD COMMUNITY & CONTACT BANNER -->
+    <div id="discord-section" class="max-w-7xl mx-auto px-4 pb-14">
+        <div class="discord-panel rounded-3xl p-6 sm:p-10 relative overflow-hidden">
+            <!-- Subtle decorative glow orbs -->
+            <div class="pointer-events-none absolute -top-20 -right-16 w-64 h-64 rounded-full bg-[#5865F2]/25 blur-3xl"></div>
+            <div class="pointer-events-none absolute -bottom-24 -left-16 w-64 h-64 rounded-full bg-sky-500/15 blur-3xl"></div>
+
+            <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+                <!-- Info & Pills -->
+                <div class="space-y-4 max-w-2xl">
+                    <div class="flex items-center gap-3">
+                        <div class="w-12 h-12 rounded-2xl bg-[#5865F2] text-white flex items-center justify-center shadow-lg shadow-[#5865F2]/40 shrink-0">
+                            <svg class="w-7 h-7" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/>
+                            </svg>
+                        </div>
+                        <div>
+                            <div class="text-xs font-semibold text-[#9fb0ff] uppercase tracking-wider">Official Community & Support</div>
+                            <h3 id="discord-server-name" class="text-xl sm:text-2xl font-extrabold text-white">AddonHub TH Community</h3>
+                        </div>
+                    </div>
+
+                    <p id="discord-invite-desc" class="text-sm text-indigo-100/85 leading-relaxed">
+                        เข้าร่วมเซิร์ฟเวอร์ Discord ของเราเพื่อพูดคุยแลกเปลี่ยนความรู้ แจ้งปัญหา/บั๊ก ติดตามอัปเดต Addon และ Mod Java ใหม่ก่อนใคร หรือติดต่อทีมงานเพื่อขอรับยศนักสร้างยืนยันตัวตน (Verified Creator)
+                    </p>
+
+                    <!-- Feature pills -->
+                    <div class="flex flex-wrap gap-2 text-xs">
+                        <span class="px-3 py-1.5 rounded-xl bg-[#0b0c18]/60 border border-[#5865F2]/35 text-indigo-100 flex items-center gap-1.5">
+                            <i data-lucide="message-square-heart" class="w-3.5 h-3.5 text-[#8ea1e1]"></i> พูดคุยแลกเปลี่ยน
+                        </span>
+                        <span class="px-3 py-1.5 rounded-xl bg-[#0b0c18]/60 border border-[#5865F2]/35 text-indigo-100 flex items-center gap-1.5">
+                            <i data-lucide="bug" class="w-3.5 h-3.5 text-rose-300"></i> แจ้งปัญหา/บั๊ก
+                        </span>
+                        <span class="px-3 py-1.5 rounded-xl bg-[#0b0c18]/60 border border-[#5865F2]/35 text-indigo-100 flex items-center gap-1.5">
+                            <i data-lucide="bell-ring" class="w-3.5 h-3.5 text-amber-300"></i> อัปเดตมอดใหม่ก่อนใคร
+                        </span>
+                        <span class="px-3 py-1.5 rounded-xl bg-[#0b0c18]/60 border border-[#5865F2]/35 text-indigo-100 flex items-center gap-1.5">
+                            <i data-lucide="badge-check" class="w-3.5 h-3.5 text-sky-300"></i> ขอรับยศ Verified
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="flex flex-col sm:flex-row lg:flex-col gap-3 shrink-0 lg:min-w-[230px]">
+                    <a id="discord-join-link" href="https://discord.gg/addonhubth" target="_blank" rel="noopener" class="discord-btn px-6 py-3.5 rounded-2xl text-white font-bold text-sm flex items-center justify-center gap-2.5 text-center">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                            <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/>
+                        </svg>
+                        เข้าร่วม Discord
+                    </a>
+                    <button type="button" onclick="copyText(state.settings.discordInviteUrl, 'คัดลอกลิงก์เชิญ Discord เรียบร้อยแล้ว!')" class="px-5 py-3 rounded-2xl bg-[#0b0c18]/80 hover:bg-[#13152a] border border-indigo-400/35 text-indigo-100 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition">
+                        <i data-lucide="copy" class="w-4 h-4 text-sky-400"></i> คัดลอกลิงก์เชิญ
+                    </button>
+                    <div class="text-[11px] text-center text-indigo-200/70">
+                        แท็กติดต่อ:
+                        <button type="button" onclick="copyText(state.settings.discordContactTag, 'คัดลอกแท็ก Discord เรียบร้อยแล้ว!')" id="discord-contact-tag-btn" class="text-amber-300 font-semibold hover:underline">
+                            @AddonHubTH
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</section>
+
+        <!-- =================================================== -->
+        <!-- PAGE 2B: USER DASHBOARD (Stats, Ranks, Upload/Edit) -->
+        <!-- =================================================== -->
+        <section id="page-dashboard" class="hidden fade-in max-w-7xl mx-auto px-4 py-8 space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="space-y-1">
+                    <h2 class="text-xl font-bold text-white flex items-center gap-2">
+                        <i data-lucide="layout-dashboard" class="w-5 h-5 text-amber-400"></i> แผงควบคุมผู้ใช้
+                    </h2>
+                    <div id="user-welcome-sub" class="text-xs text-indigo-200/70 flex flex-wrap items-center gap-2"></div>
+                </div>
+                <div class="flex flex-wrap gap-1.5 bg-[#13152a] p-1 rounded-xl border border-indigo-500/25">
+                    <button onclick="switchUserTab('my_profile')" id="utab-my_profile" class="utab-btn px-3 py-1.5 rounded-lg text-xs font-medium transition">โปรไฟล์ของฉัน</button>
+                    <button onclick="switchUserTab('my_addons')" id="utab-my_addons" class="utab-btn px-3 py-1.5 rounded-lg text-xs font-medium transition">ผลงานของฉัน</button>
+                    <button onclick="switchUserTab('upload')" id="utab-upload" class="utab-btn px-3 py-1.5 rounded-lg text-xs font-medium transition">+ ลงงานใหม่</button>
+                    <button onclick="switchUserTab('favorites')" id="utab-favorites" class="utab-btn px-3 py-1.5 rounded-lg text-xs font-medium transition">ที่บันทึกไว้</button>
+                    <button onclick="switchUserTab('tickets')" id="utab-tickets" class="utab-btn px-3 py-1.5 rounded-lg text-xs font-medium transition">ปัญหาที่แจ้งเข้ามา</button>
+                </div>
+            </div>
+
+            <!-- Personal Stats KPI -->
+            <div id="user-kpi-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3"></div>
+
+            <!-- My Recent Login History (5 Latest) -->
+            <div id="user-login-history-card" class="studio-panel rounded-2xl p-4 sm:p-5 space-y-3"></div>
+
+            <!-- Personal Profile Settings -->
+            <div id="user-view-my_profile" class="hidden space-y-4">
+                <div id="my-profile-settings-panel"></div>
+            </div>
+
+            <!-- User Sub-views -->
+            <div id="user-view-my_addons" class="space-y-3"></div>
+
+            <!-- Auto-Publish Upload Form -->
+            <div id="user-view-upload" class="hidden studio-panel rounded-2xl p-6 max-w-3xl">
+                <div class="flex items-center justify-between border-b border-indigo-500/20 pb-3 mb-5">
+                    <div>
+                        <h3 class="font-bold text-white text-base">เผยแพร่ Addon / Picular / Mod ใหม่</h3>
+                        <p class="text-xs text-emerald-400 mt-0.5">เผยแพร่ขึ้นหน้าเว็บทันที ไม่ต้องรออนุมัติจากแอดมิน</p>
+                    </div>
+                </div>
+                <form onsubmit="handleUploadAddon(event)" class="space-y-4">
+                    <div class="grid sm:grid-cols-2 gap-4">
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs text-slate-300 mb-1">ชื่อผลงาน *</label>
+                            <input id="up-title" type="text" required placeholder="เช่น Picular Craft TH, Better Survival Mod" class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-amber-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-300 mb-1">หมวดหมู่ / ประเภท *</label>
+                            <select id="up-category" required class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3 py-2.5 text-sm text-white outline-none focus:border-amber-400"></select>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-300 mb-1">เวอร์ชัน *</label>
+                            <select id="up-version" required class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3 py-2.5 text-sm text-white outline-none focus:border-amber-400"></select>
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs text-slate-300 mb-1">ลิงก์ดาวน์โหลดภายนอก (Google Drive, MediaFire ฯลฯ) *</label>
+                            <input id="up-link" type="url" required placeholder="https://drive.google.com/..." class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-amber-400">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs text-slate-300 mb-1">แท็กค้นหา (Tags) — คั่นด้วยช่องว่างหรือเครื่องหมายจุลภาค</label>
+                            <input id="up-tags" type="text" placeholder="เช่น #เอาชีวิตรอด #แปลไทย #มือถือไม่แลค" class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-amber-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-300 mb-1">แพลตฟอร์มที่รองรับ (Platform)</label>
+                            <select id="up-platform" class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3 py-2.5 text-sm text-white outline-none focus:border-amber-400">
+                                <option value="MCPE / Bedrock">MCPE / Bedrock (มือถือ & คอม)</option>
+                                <option value="Java Edition">Java Edition (คอม)</option>
+                                <option value="All Platforms">ทุกแพลตฟอร์ม / เว็บ</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-300 mb-1">ลิงก์วิดีโอตัวอย่าง YouTube (ไม่บังคับ)</label>
+                            <input id="up-youtube" type="url" placeholder="https://www.youtube.com/watch?v=..." class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-amber-400">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs text-slate-300 mb-1">คำอธิบาย & วิธีติดตั้ง (ไม่บังคับ)</label>
+                            <textarea id="up-desc" rows="4" placeholder="เขียนรายละเอียดความสามารถ หรือวิธีติดตั้ง (ไม่บังคับกรอก)" class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-amber-400"></textarea>
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs text-slate-300 mb-1">บันทึกการอัปเดต (Changelog) — ไม่บังคับ</label>
+                            <textarea id="up-changelog" rows="2" placeholder="เช่น v1.0 - เปิดตัวครั้งแรก รองรับภาษาไทยครบถ้วน" class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-amber-400"></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Cover & Multi-image Gallery Uploads -->
+                    <div class="grid sm:grid-cols-2 gap-4 pt-1">
+                        <div class="bg-[#0b0c18] border border-indigo-500/25 rounded-xl p-4 space-y-2">
+                            <label class="block text-xs font-semibold text-emerald-300">รูปหน้าปก (Cover) - 1 รูป</label>
+                            <input id="up-cover" type="file" accept="image/*" onchange="handleCoverUpload(event)" class="block w-full text-xs text-slate-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-indigo-600 file:text-white hover:file:bg-indigo-500 cursor-pointer">
+                            <div id="up-cover-preview" class="pt-1"></div>
+                        </div>
+                        <div class="bg-[#0b0c18] border border-indigo-500/25 rounded-xl p-4 space-y-2">
+                            <label class="block text-xs font-semibold text-sky-300">รูปตัวอย่างด้านใน (Gallery) - หลายรูป</label>
+                            <input id="up-gallery" type="file" accept="image/*" multiple onchange="handleGalleryUpload(event)" class="block w-full text-xs text-slate-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-sky-600 file:text-white hover:file:bg-sky-500 cursor-pointer">
+                            <div id="up-gallery-preview" class="flex flex-wrap gap-2 pt-1"></div>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end pt-2">
+                        <button type="submit" class="px-6 py-2.5 rounded-xl studio-btn-primary text-white font-semibold text-sm flex items-center gap-2">
+                            <i data-lucide="upload" class="w-4 h-4"></i> เผยแพร่ทันที
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <div id="user-view-favorites" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5"></div>
+            <div id="user-view-tickets" class="hidden space-y-3"></div>
+        </section>
+
+        <!-- =================================================== -->
+        <!-- PAGE 3: ADMIN DASHBOARD (7 Tabs, Strictly Locked)   -->
+        <!-- =================================================== -->
+        <section id="page-admin" class="hidden fade-in max-w-7xl mx-auto px-4 py-8 space-y-6">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-xl font-bold text-amber-300 flex items-center gap-2">
+                        <i data-lucide="shield-check" class="w-5 h-5"></i> แผงควบคุมแอดมิน (Admin Dashboard)
+                    </h2>
+                    <p class="text-xs text-indigo-200/70 mt-0.5">สิทธิ์เฉพาะบัญชี <span class="text-emerald-400 font-mono">stu69319011814@lannapoly.ac.th</span></p>
+                </div>
+                <div class="flex flex-wrap gap-1.5 bg-[#13152a] p-1.5 rounded-xl border border-indigo-500/25">
+                    <button onclick="switchAdminTab('overview')" id="atab-overview" class="atab-btn px-3 py-1.5 rounded-lg text-xs font-medium transition">1. ภาพรวม & สถิติ</button>
+                    <button onclick="switchAdminTab('addons')" id="atab-addons" class="atab-btn px-3 py-1.5 rounded-lg text-xs font-medium transition">2. ตรวจสอบ Addon/Mod</button>
+                    <button onclick="switchAdminTab('users')" id="atab-users" class="atab-btn px-3 py-1.5 rounded-lg text-xs font-medium transition">3. ผู้ใช้ & ยศ</button>
+                    <button onclick="switchAdminTab('reviews')" id="atab-reviews" class="atab-btn px-3 py-1.5 rounded-lg text-xs font-medium transition">4. รีวิว & คอมเมนต์</button>
+                    <button onclick="switchAdminTab('reports')" id="atab-reports" class="atab-btn px-3 py-1.5 rounded-lg text-xs font-medium transition">5. รายงานและละเมิดกฎ</button>
+                    <button onclick="switchAdminTab('announcements')" id="atab-announcements" class="atab-btn px-3 py-1.5 rounded-lg text-xs font-medium transition">7. จัดการประกาศ</button>
+                    <button onclick="switchAdminTab('cms')" id="atab-cms" class="atab-btn px-3 py-1.5 rounded-lg text-xs font-medium transition">6. ตั้งค่าเว็บ, CMS & Backup</button>
+                    <button onclick="switchAdminTab('logs')" id="atab-logs" class="atab-btn px-3 py-1.5 rounded-lg text-xs font-medium transition">7. Audit Log</button>
+                    <button onclick="switchAdminTab('firebase')" id="atab-firebase" class="atab-btn px-3 py-1.5 rounded-lg text-xs font-medium transition">8. Firebase Setup</button>
+                </div>
+            </div>
+
+            <!-- Tab 1: Overview & Analytics -->
+            <div id="admin-view-overview" class="space-y-5">
+                <div id="admin-kpi-grid" class="grid grid-cols-2 lg:grid-cols-5 gap-3"></div>
+                <div class="grid lg:grid-cols-12 gap-5">
+                    <div class="lg:col-span-7 studio-panel rounded-2xl p-5 space-y-4">
+                        <h3 class="font-bold text-white text-sm flex items-center gap-2"><i data-lucide="bar-chart-3" class="w-4 h-4 text-emerald-400"></i> สัดส่วนยอดดาวน์โหลดตามหมวดหมู่</h3>
+                        <div id="admin-cat-chart" class="space-y-3"></div>
+                    </div>
+                    <div class="lg:col-span-5 studio-panel rounded-2xl p-5 space-y-4">
+                        <h3 class="font-bold text-white text-sm flex items-center gap-2"><i data-lucide="trophy" class="w-4 h-4 text-amber-400"></i> Top 5 ยอดดาวน์โหลดสูงสุด</h3>
+                        <div id="admin-top5-list" class="space-y-2.5"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 2: Addons Monitoring -->
+            <div id="admin-view-addons" class="hidden studio-panel rounded-2xl p-5 overflow-x-auto">
+                <table class="w-full text-left text-xs min-w-[780px]">
+                    <thead>
+                        <tr class="border-b border-indigo-500/20 text-indigo-200/70">
+                            <th class="pb-3 font-medium">ชื่อผลงาน</th>
+                            <th class="pb-3 font-medium">หมวดหมู่ / เวอร์ชัน</th>
+                            <th class="pb-3 font-medium">ผู้สร้าง & ยศ</th>
+                            <th class="pb-3 font-medium text-right">ดาวน์โหลด</th>
+                            <th class="pb-3 font-medium text-right">รีวิว</th>
+                            <th class="pb-3 font-medium text-center">แนะนำ</th>
+                            <th class="pb-3 font-medium text-right">จัดการ</th>
+                        </tr>
+                    </thead>
+                    <tbody id="admin-addons-tbody" class="divide-y divide-indigo-500/15"></tbody>
+                </table>
+            </div>
+
+            <!-- Tab 3: Users & Ranks Management -->
+            <div id="admin-view-users" class="hidden studio-panel rounded-2xl p-5 overflow-x-auto space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300 bg-[#0b0c18] border border-indigo-500/20 rounded-xl px-4 py-2.5">
+                    <span>คำอธิบายยศ:</span>
+                    <div class="flex flex-wrap gap-2">
+                        <span class="px-2 py-0.5 rounded-md bg-amber-400/20 text-amber-300 border border-amber-400/40 font-semibold">👑 ผู้ดูแลระบบ (Admin)</span>
+                        <span class="px-2 py-0.5 rounded-md bg-purple-500/20 text-purple-300 border border-purple-400/40 font-semibold">🛡 ทีมงานตรวจสอบ (Moderator)</span>
+                        <span class="px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-300 border border-sky-400/40 font-semibold">✔ นักสร้างยืนยันตัวตน (Verified)</span>
+                        <span class="px-2 py-0.5 rounded-md bg-indigo-500/15 text-slate-300 border border-indigo-400/25">สมาชิกทั่วไป (Member)</span>
+                    </div>
+                </div>
+                <table class="w-full text-left text-xs min-w-[880px]">
+                    <thead>
+                        <tr class="border-b border-indigo-500/20 text-indigo-200/70">
+                            <th class="pb-3 font-medium">ชื่อผู้ใช้ / อีเมล</th>
+                            <th class="pb-3 font-medium">ระดับผลงาน</th>
+                            <th class="pb-3 font-medium">ยศ / บทบาท</th>
+                            <th class="pb-3 font-medium text-right">เข้าสู่ระบบ</th>
+                            <th class="pb-3 font-medium text-right">ลงงาน</th>
+                            <th class="pb-3 font-medium text-right">ยอดโหลดรวม</th>
+                            <th class="pb-3 font-medium text-center">สถานะ</th>
+                            <th class="pb-3 font-medium text-right">จัดการ</th>
+                        </tr>
+                    </thead>
+                    <tbody id="admin-users-tbody" class="divide-y divide-indigo-500/15"></tbody>
+                </table>
+            </div>
+
+            <!-- Tab 4: Site-wide Reviews Feed -->
+            <div id="admin-view-reviews" class="hidden studio-panel rounded-2xl p-5 space-y-3">
+                <h3 class="font-bold text-white text-sm">ฟีดรีวิวและคะแนนดาวล่าสุดทั้งเว็บไซต์</h3>
+                <div id="admin-reviews-feed" class="space-y-2.5 max-h-[560px] overflow-y-auto pr-1"></div>
+            </div>
+
+            <!-- Tab 5: Violation Reports -->
+            <div id="admin-view-reports" class="hidden studio-panel rounded-2xl p-5 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-indigo-500/20 pb-3">
+                    <div>
+                        <h3 class="font-bold text-rose-300 text-base flex items-center gap-2">
+                            <i data-lucide="flag" class="w-4 h-4"></i> รายงานและละเมิดกฎ
+                        </h3>
+                        <p class="text-xs text-slate-400 mt-0.5">รายงานใหม่ทุกฉบับเริ่มต้นที่ "รอดำเนินการ" เสมอ แอดมินสามารถเปลี่ยนสถานะ ดูรูปหลักฐาน และพิมพ์ตอบกลับได้</p>
+                    </div>
+                    <span id="admin-reports-summary" class="text-xs text-slate-300 bg-[#0b0c18] border border-indigo-500/25 px-3 py-1.5 rounded-lg"></span>
+                </div>
+                <div id="admin-reports-list" class="space-y-3 max-h-[600px] overflow-y-auto pr-1"></div>
+            </div>
+
+            <!-- Tab 6: FULL SITE CMS, HERO IMAGE, LOGO, DISCORD, TEAM & BACKUP/RESTORE -->
+            <div id="admin-view-announcements" class="hidden studio-panel rounded-2xl p-5 space-y-4">
+                <div>
+                    <h3 class="font-bold text-amber-300 text-sm">จัดการประกาศชุมชน</h3>
+                    <p class="text-xs text-indigo-200/70 mt-1">สร้างประกาศพร้อมภาพปก หมวดหมู่ และลิงก์ แล้วเผยแพร่ไปยังหน้าชุมชน</p>
+                </div>
+                <input id="announcement-edit-id" type="hidden">
+                <div class="grid md:grid-cols-2 gap-3">
+                    <label class="space-y-1 text-xs text-slate-300">หัวข้อประกาศ
+                        <input id="announcement-title" oninput="updateAnnouncementPreview()" maxlength="140" placeholder="เช่น อัปเดต AddonHub TH" class="w-full mt-1 bg-[#0b0c18] border border-indigo-500/25 rounded-xl p-3 text-white">
+                    </label>
+                    <label class="space-y-1 text-xs text-slate-300">หมวดหมู่
+                        <select id="announcement-category" onchange="updateAnnouncementPreview()" class="w-full mt-1 bg-[#0b0c18] border border-indigo-500/25 rounded-xl p-3 text-white">
+                            <option>ประกาศสำคัญ</option><option>อัปเดตระบบ</option><option>ข่าวสาร</option><option>กิจกรรม</option><option>แจ้งปิดปรับปรุง</option>
+                        </select>
+                    </label>
+                </div>
+                <label class="block text-xs text-slate-300">รายละเอียด
+                    <textarea id="announcement-body" oninput="updateAnnouncementPreview()" rows="5" placeholder="เขียนรายละเอียดประกาศ..." class="w-full mt-1 bg-[#0b0c18] border border-indigo-500/25 rounded-xl p-3 text-white"></textarea>
+                </label>
+                <div class="grid md:grid-cols-2 gap-3">
+                    <label class="block text-xs text-slate-300">ลิงก์เพิ่มเติม (ไม่บังคับ)
+                        <input id="announcement-link" oninput="updateAnnouncementPreview()" type="url" placeholder="https://..." class="w-full mt-1 bg-[#0b0c18] border border-indigo-500/25 rounded-xl p-3 text-white">
+                    </label>
+                    <label class="block text-xs text-slate-300">รูปภาพประกาศ
+                        <input id="announcement-image" onchange="previewAnnouncementFile(this)" type="file" accept="image/png,image/jpeg,image/webp" class="w-full mt-1 bg-[#0b0c18] border border-indigo-500/25 rounded-xl p-2 text-white">
+                    </label>
+                </div>
+                <div class="rounded-2xl border border-indigo-400/25 bg-[#090b18] p-3 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold text-amber-300">ตัวอย่างก่อนเผยแพร่ (Live Preview)</span>
+                        <span class="text-[10px] text-slate-500">แสดงผลใกล้เคียงหน้าชุมชน</span>
+                    </div>
+                    <article class="rounded-xl overflow-hidden border border-indigo-500/20 bg-[#101326]">
+                        <div id="announcement-preview-image-wrap" class="hidden w-full aspect-[16/6] bg-black/30 items-center justify-center overflow-hidden">
+                            <img id="announcement-preview-image" alt="ตัวอย่างรูปประกาศ" class="w-full h-full object-contain">
+                        </div>
+                        <div class="p-4 space-y-2">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span id="announcement-preview-category" class="text-[10px] px-2 py-1 rounded-lg bg-amber-400/15 text-amber-300">ประกาศสำคัญ</span>
+                                <span id="announcement-preview-time" class="text-[10px] text-slate-500"></span>
+                            </div>
+                            <h4 id="announcement-preview-title" class="font-bold text-white">หัวข้อประกาศจะแสดงที่นี่</h4>
+                            <p id="announcement-preview-body" class="text-xs text-slate-300 whitespace-pre-line">รายละเอียดประกาศจะแสดงที่นี่</p>
+                            <a id="announcement-preview-link" class="hidden text-xs text-sky-300" target="_blank" rel="noopener noreferrer">อ่านเพิ่มเติม ↗</a>
+                            <div class="text-[10px] text-slate-500">ประกาศโดย <span id="announcement-preview-author">Admin</span></div>
+                        </div>
+                    </article>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="saveAnnouncement()" class="px-4 py-2 rounded-xl bg-amber-400 text-slate-950 text-xs font-bold">บันทึกและเผยแพร่</button>
+                    <button onclick="resetAnnouncementForm()" class="px-4 py-2 rounded-xl bg-slate-700 text-white text-xs">ล้างแบบฟอร์ม</button>
+                </div>
+                <div class="border-t border-indigo-500/20 pt-4">
+                    <h4 class="text-xs font-bold text-white mb-3">รายการประกาศที่เผยแพร่</h4>
+                    <div id="admin-announcements-list" class="space-y-2"></div>
+                </div>
+            </div>
+
+            <div id="admin-view-cms" class="hidden grid lg:grid-cols-12 gap-5">
+                <!-- Left Column: Hero Backdrop, Logo & Brand Texts -->
+                <div class="lg:col-span-7 space-y-5">
+                    <div class="studio-panel rounded-2xl p-5 space-y-5">
+                        <h3 class="font-bold text-amber-300 text-sm flex items-center gap-2"><i data-lucide="image" class="w-4 h-4"></i> รูปหน้าปก Hero & โลโก้ (แก้ไข UI ได้ทุกจุด)</h3>
+
+                        <!-- Custom Hero Background Upload -->
+                        <div class="bg-[#0b0c18] border border-indigo-500/25 rounded-xl p-4 space-y-3">
+                            <div class="flex items-center justify-between">
+                                <label class="text-xs font-semibold text-indigo-200">รูปพื้นหลัง Hero Banner (หน้าแรก)</label>
+                                <button type="button" onclick="resetHeroBg()" class="text-[11px] text-rose-400 hover:underline">รีเซ็ตเป็นฉากกลางคืนเริ่มต้น</button>
+                            </div>
+                            <div id="cms-hero-preview" class="w-full h-32 rounded-xl overflow-hidden border border-indigo-500/25 hero-default-bg flex items-center justify-center text-xs text-indigo-200/70"></div>
+                            <input type="file" accept="image/*" onchange="handleHeroBgUpload(event)" class="block w-full text-xs text-slate-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-indigo-600 file:text-white hover:file:bg-indigo-500 cursor-pointer">
+                        </div>
+
+                        <!-- Custom Logo / Corner Icon Upload -->
+                        <div class="flex items-center gap-4 bg-[#0b0c18] p-3.5 rounded-xl border border-indigo-500/25">
+                            <div id="cms-logo-preview" class="w-14 h-14 rounded-xl bg-indigo-500/20 border border-indigo-400/40 flex items-center justify-center overflow-hidden shrink-0"></div>
+                            <div class="space-y-1.5 flex-1 min-w-0">
+                                <div class="text-xs font-semibold text-indigo-200">โลโก้เว็บ & ไอคอนมุมซ้ายบน Hero</div>
+                                <input type="file" accept="image/*" onchange="handleLogoUpload(event)" class="block w-full text-xs text-slate-400 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:bg-amber-500 file:text-slate-950 file:font-semibold cursor-pointer">
+                                <button type="button" onclick="resetSiteLogo()" class="text-[11px] text-rose-400 hover:underline">รีเซ็ตกลับเป็นไอคอนเริ่มต้น</button>
+                            </div>
+                        </div>
+
+                        <!-- Brand & Hero Typography Fields -->
+                        <div class="grid sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs text-slate-300 mb-1">ชื่อเว็บไซต์</label>
+                                <input id="cms-site-title" type="text" class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-amber-400">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-300 mb-1">คำโปรยใต้ชื่อ (Header)</label>
+                                <input id="cms-site-subtitle" type="text" class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-amber-400">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-300 mb-1">ป้ายมุมซ้ายบน Hero (2 บรรทัดได้)</label>
+                                <textarea id="cms-hero-corner" rows="2" class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-amber-400"></textarea>
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-300 mb-1">ข้อความทักทายเล็กๆ (Hero Greeting)</label>
+                                <textarea id="cms-hero-greeting" rows="2" class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-amber-400"></textarea>
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-300 mb-1">ตัวเลข / หัวข้อใหญ่สุด (เช่น 2026)</label>
+                                <input id="cms-hero-year" type="text" class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-amber-400">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-300 mb-1">หัวข้อหลักภาษาไทย (Hero Headline)</label>
+                                <input id="cms-hero-headline" type="text" class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-amber-400">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label class="block text-xs text-slate-300 mb-1">คำอธิบาย Hero (Description)</label>
+                                <textarea id="cms-hero-desc" rows="2" class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-amber-400"></textarea>
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-300 mb-1">ข้อความแท็กไลน์ด้านล่าง</label>
+                                <input id="cms-hero-tagline" type="text" class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-amber-400">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-300 mb-1">ข้อความลิขสิทธิ์มุมขวาล่าง</label>
+                                <input id="cms-hero-copyright" type="text" class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-amber-400">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label class="block text-xs text-slate-300 mb-1">ข้อความประกาศด้านบนเว็บ (Announcement Bar)</label>
+                                <input id="cms-announcement" type="text" class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-amber-400">
+                            </div>
+                        </div>
+
+                        <!-- Loading screen controls -->
+                        <div class="pt-4 border-t border-indigo-500/20 space-y-3">
+                            <h4 class="font-bold text-amber-300 text-xs flex items-center gap-2"><i data-lucide="loader-circle" class="w-4 h-4"></i> ตั้งค่าหน้า Loading และป้องกันการกดถี่</h4>
+                            <div class="grid sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs text-slate-300 mb-1">ข้อความหน้า Loading</label>
+                                    <input id="cms-loading-text" type="text" maxlength="100" placeholder="กำลังเตรียม AddonHub TH..." class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3 py-2 text-xs text-white">
+                                </div>
+                                <div>
+                                    <label class="block text-xs text-slate-300 mb-1">ระยะเวลาแสดงหน้า Loading (มิลลิวินาที)</label>
+                                    <input id="cms-loading-duration" type="number" min="500" max="5000" step="100" class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3 py-2 text-xs text-white">
+                                </div>
+                                <div>
+                                    <label class="block text-xs text-slate-300 mb-1">ช่วงพักก่อนเปลี่ยนหน้าอีกครั้ง (มิลลิวินาที)</label>
+                                    <input id="cms-navigation-cooldown" type="number" min="0" max="5000" step="100" class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3 py-2 text-xs text-white">
+                                </div>
+                                <div class="flex items-center gap-3 rounded-xl bg-[#0b0c18] border border-indigo-500/25 p-3">
+                                    <div id="cms-loading-icon-preview" class="w-12 h-12 rounded-xl bg-indigo-500/15 border border-indigo-400/30 flex items-center justify-center overflow-hidden shrink-0"><i data-lucide="box" class="w-6 h-6 text-amber-300"></i></div>
+                                    <div class="min-w-0 flex-1 space-y-1"><div class="text-xs text-indigo-100 font-semibold">ไอคอนหน้า Loading</div><input id="cms-loading-icon-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" onchange="handleLoadingIconUpload(event)" class="w-full text-[10px] text-slate-400"></div>
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button type="button" onclick="resetLoadingSettings()" class="px-3 py-2 rounded-lg bg-slate-700 text-white text-[11px]">รีเซ็ตหน้า Loading</button>
+                                <button type="button" onclick="previewLoadingSettings()" class="px-3 py-2 rounded-lg bg-indigo-600 text-white text-[11px]">ทดลองแสดงหน้า Loading</button>
+                            </div>
+                            <p class="text-[10px] leading-relaxed text-slate-500">หมายเหตุ: ระยะเวลา Loading และช่วงพักช่วยลดการกดเปลี่ยนหน้าถี่ ๆ ในเบราว์เซอร์ แต่ไม่ใช่ระบบป้องกัน DDoS หรือการยิงคำขอจากภายนอก ต้องใช้ Rate Limit ที่ Hosting / Firebase Rules / Backend เพิ่มเติม</p>
+                        </div>
+
+                        <!-- NEW: Discord Settings in CMS -->
+                        <div class="pt-3 border-t border-indigo-500/20 space-y-3">
+                            <h4 class="font-bold text-[#9fb0ff] text-xs flex items-center gap-1.5">
+                                <i data-lucide="message-circle" class="w-4 h-4"></i> ตั้งค่าช่องทางติดต่อ Discord (Community Banner)
+                            </h4>
+                            <div class="grid sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs text-slate-300 mb-1">ชื่อเซิร์ฟเวอร์ Discord</label>
+                                    <input id="cms-discord-name" type="text" class="w-full bg-[#0b0c18] border border-[#5865F2]/35 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#5865F2]">
+                                </div>
+                                <div>
+                                    <label class="block text-xs text-slate-300 mb-1">แท็กติดต่อ Discord (เช่น @AddonHubTH)</label>
+                                    <input id="cms-discord-tag" type="text" class="w-full bg-[#0b0c18] border border-[#5865F2]/35 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#5865F2]">
+                                </div>
+                                <div class="sm:col-span-2">
+                                    <label class="block text-xs text-slate-300 mb-1">ลิงก์เชิญเข้า Discord (Invite URL)</label>
+                                    <input id="cms-discord-url" type="url" placeholder="https://discord.gg/..." class="w-full bg-[#0b0c18] border border-[#5865F2]/35 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#5865F2]">
+                                </div>
+                                <div class="sm:col-span-2">
+                                    <label class="block text-xs text-slate-300 mb-1">ข้อความเชิญชวนเข้า Discord</label>
+                                    <textarea id="cms-discord-desc" rows="2" class="w-full bg-[#0b0c18] border border-[#5865F2]/35 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#5865F2]"></textarea>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap gap-2 pt-1">
+                            <button onclick="saveSiteCMS()" class="px-5 py-2.5 rounded-xl studio-btn-primary text-white font-semibold text-xs">บันทึกการตั้งค่า UI & Discord ทั้งหมด</button>
+                            <button onclick="resetDemoData()" class="px-4 py-2.5 rounded-xl bg-rose-600/15 border border-rose-500/40 text-rose-300 text-xs font-medium">รีเซ็ตข้อมูลเว็บทั้งหมด</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Column: Team Management, Backup/Restore, Sub-categories & Versions -->
+                <div class="lg:col-span-5 space-y-5">
+                    <!-- NEW: Team Members Management in CMS -->
+                    <!-- Backup & Restore (Export / Import JSON) -->
+                    <div class="studio-panel rounded-2xl p-5 space-y-3 border border-emerald-500/30">
+                        <h3 class="font-bold text-emerald-300 text-sm flex items-center gap-2">
+                            <i data-lucide="database-backup" class="w-4 h-4"></i> สำรองและกู้คืนข้อมูล (Backup & Restore)
+                        </h3>
+                        <p class="text-[11px] text-slate-400 leading-relaxed">ส่งออกข้อมูลทั้งหมดของเว็บเป็นไฟล์ JSON เพื่อเก็บไว้เป็นข้อมูลสำรอง หรือนำเข้าไฟล์เดิมเพื่อกู้คืน</p>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" onclick="exportBackupJSON()" class="flex-1 py-2 px-3 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+                                <i data-lucide="download" class="w-3.5 h-3.5"></i> ส่งออก JSON
+                            </button>
+                            <label class="flex-1 py-2 px-3 rounded-xl bg-sky-600/20 hover:bg-sky-600/30 border border-sky-500/40 text-sky-300 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition">
+                                <i data-lucide="upload" class="w-3.5 h-3.5"></i> นำเข้า JSON
+                                <input type="file" accept=".json,application/json" onchange="importBackupJSON(event)" class="hidden">
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Sub-categories Management -->
+                    <div class="studio-panel rounded-2xl p-5 space-y-3">
+                        <h3 class="font-bold text-white text-sm flex items-center gap-2">
+                            <i data-lucide="tags" class="w-4 h-4 text-sky-400"></i> จัดการหมวดหมู่ย่อย (Sub-categories)
+                        </h3>
+                        <div class="flex gap-2">
+                            <input id="cms-new-cat" type="text" placeholder="เพิ่มหมวดหมู่ใหม่..." class="flex-1 bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-amber-400">
+                            <button type="button" onclick="addSubCategory()" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition">เพิ่ม</button>
+                        </div>
+                        <div id="cms-cat-list" class="flex flex-wrap gap-2"></div>
+                    </div>
+
+                    <!-- Version Options Management -->
+                    <div class="studio-panel rounded-2xl p-5 space-y-3">
+                        <h3 class="font-bold text-white text-sm flex items-center gap-2">
+                            <i data-lucide="layers" class="w-4 h-4 text-amber-400"></i> จัดการตัวเลือกเวอร์ชัน (Versions)
+                        </h3>
+                        <div class="flex gap-2">
+                            <input id="cms-new-ver" type="text" placeholder="เพิ่มเวอร์ชันใหม่..." class="flex-1 bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-amber-400">
+                            <button type="button" onclick="addVersionOption()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold transition">เพิ่ม</button>
+                        </div>
+                        <div id="cms-ver-list" class="flex flex-wrap gap-2"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 7: Audit Log & Login Logs -->
+            <div id="admin-view-logs" class="hidden studio-panel rounded-2xl p-5 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-indigo-500/20 pb-3">
+                    <div class="flex items-center gap-1.5 bg-[#0b0c18] p-1 rounded-xl border border-indigo-500/25 w-fit">
+                        <button type="button" onclick="switchAdminLogSubTab('audit')" id="alog-tab-audit" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5">
+                            <i data-lucide="scroll-text" class="w-3.5 h-3.5"></i> บันทึกกิจกรรมทั้งหมด (Audit Log)
+                        </button>
+                        <button type="button" onclick="switchAdminLogSubTab('login')" id="alog-tab-login" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5">
+                            <i data-lucide="log-in" class="w-3.5 h-3.5"></i> บันทึกเข้าสู่ระบบ (Login Logs)
+                        </button>
+                    </div>
+                    <span id="admin-logs-count" class="text-xs text-slate-400"></span>
+                </div>
+
+                <!-- Sub-view A: Audit Log -->
+                <div id="admin-subview-audit" class="space-y-2 max-h-[560px] overflow-y-auto pr-1">
+                    <div id="admin-logs-list" class="space-y-2"></div>
+                </div>
+
+                <!-- Sub-view B: Login Logs -->
+                <div id="admin-subview-login" class="hidden space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div class="relative flex-1 max-w-sm">
+                            <i data-lucide="search" class="w-4 h-4 text-indigo-300/70 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                            <input id="admin-login-log-search" oninput="renderAdminLoginLogs()" type="text" placeholder="ค้นหาชื่อผู้ใช้ หรืออีเมล..." class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl pl-9 pr-3 py-2 text-xs text-white outline-none focus:border-amber-400">
+                        </div>
+                        <button type="button" onclick="clearLoginLogs()" class="px-3.5 py-2 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-300 hover:bg-rose-500/25 text-xs font-semibold flex items-center justify-center gap-1.5 transition shrink-0">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> ล้างประวัติการเข้าสู่ระบบ
+                        </button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs min-w-[700px]">
+                            <thead>
+                                <tr class="border-b border-indigo-500/20 text-indigo-200/70">
+                                    <th class="pb-3 font-medium">เวลาที่เข้าสู่ระบบ</th>
+                                    <th class="pb-3 font-medium">ชื่อผู้ใช้ / อีเมล</th>
+                                    <th class="pb-3 font-medium">ยศ</th>
+                                    <th class="pb-3 font-medium text-center">วิธีเข้าสู่ระบบ</th>
+                                    <th class="pb-3 font-medium text-right">สถานะ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admin-login-logs-tbody" class="divide-y divide-indigo-500/15"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div id="admin-view-firebase" class="hidden space-y-5">
+                <section class="studio-panel rounded-2xl p-5 sm:p-6 space-y-4">
+                    <div class="flex items-start gap-3"><div class="w-11 h-11 rounded-xl bg-orange-500/15 text-orange-300 grid place-items-center"><i data-lucide="flame" class="w-6 h-6"></i></div><div><h3 class="text-lg font-bold text-white">เชื่อมต่อ Firebase ผ่านเว็บไซต์</h3><p class="text-xs text-slate-400 mt-1">Firebase Console → Project settings → Your apps → SDK setup and configuration</p></div></div>
+                    <form onsubmit="saveAdminFirebaseSettings(event)" class="grid sm:grid-cols-2 gap-3">
+                        <label class="text-xs text-slate-300">Web API Key<input id="admin-firebase-apiKey" autocomplete="off" class="mt-1 w-full rounded-xl bg-slate-950 border border-indigo-400/25 p-3 text-white" placeholder="AIza..."></label>
+                        <label class="text-xs text-slate-300">Project ID<input id="admin-firebase-projectId" class="mt-1 w-full rounded-xl bg-slate-950 border border-indigo-400/25 p-3 text-white"></label>
+                        <label class="text-xs text-slate-300">Auth Domain<input id="admin-firebase-authDomain" class="mt-1 w-full rounded-xl bg-slate-950 border border-indigo-400/25 p-3 text-white"></label>
+                        <label class="text-xs text-slate-300">Database URL<input id="admin-firebase-databaseURL" class="mt-1 w-full rounded-xl bg-slate-950 border border-indigo-400/25 p-3 text-white"></label>
+                        <label class="text-xs text-slate-300">Storage Bucket<input id="admin-firebase-storageBucket" class="mt-1 w-full rounded-xl bg-slate-950 border border-indigo-400/25 p-3 text-white"></label>
+                        <label class="text-xs text-slate-300">Messaging Sender ID<input id="admin-firebase-messagingSenderId" class="mt-1 w-full rounded-xl bg-slate-950 border border-indigo-400/25 p-3 text-white"></label>
+                        <label class="text-xs text-slate-300 sm:col-span-2">App ID<input id="admin-firebase-appId" class="mt-1 w-full rounded-xl bg-slate-950 border border-indigo-400/25 p-3 text-white"></label>
+                        <div class="sm:col-span-2 flex flex-wrap items-center gap-3"><button type="submit" class="rounded-xl bg-amber-400 px-5 py-2.5 text-sm font-bold text-slate-950">บันทึกและเชื่อมต่อ</button><button type="button" onclick="clearAdminFirebaseSettings()" class="rounded-xl border border-rose-400/30 px-4 py-2.5 text-sm text-rose-300">ล้างค่าที่บันทึก</button><span id="admin-firebase-status" class="text-xs text-slate-400"></span></div>
+                    </form>
+                    <p class="text-xs text-amber-200/80 bg-amber-500/10 border border-amber-400/20 rounded-xl p-3">หมายเหตุ: Firebase Web Config ไม่ใช่รหัสลับ แต่ต้องตั้งค่า Firebase Security Rules และสิทธิ์ Admin ฝั่งฐานข้อมูลด้วย ค่าที่กรอกจะถูกเก็บในเบราว์เซอร์เครื่องนี้</p>
+                </section>
+                <section class="studio-panel rounded-2xl p-5 space-y-3"><div><h3 class="font-bold text-white">ข้อมูลผู้ติดตามทั้งหมด</h3><p class="text-xs text-slate-400">Admin สามารถตรวจสอบจำนวนผู้ติดตามของทุกบัญชี รวมถึง Admin</p></div><div class="overflow-x-auto"><table class="w-full min-w-[620px] text-left text-xs"><thead class="text-slate-400 border-b border-indigo-500/20"><tr><th class="py-2">บัญชี</th><th class="py-2">ผู้ติดตาม</th><th class="py-2">อีเมล (Admin เท่านั้น)</th><th class="py-2">สิทธิ์</th></tr></thead><tbody id="admin-followers-tbody"></tbody></table></div></section>
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer with Discord link -->
+    <footer class="border-t border-indigo-500/15 py-6 px-4 text-center text-xs text-indigo-200/55 space-y-2">
+        <div class="flex flex-wrap items-center justify-center gap-3">
+            <span>AddonHub TH Full Edition • Night Studio Design</span>
+            <span class="text-indigo-500/60">•</span>
+            <a id="footer-discord-link" href="https://discord.gg/addonhubth" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 text-[#9fb0ff] hover:text-white transition font-medium">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/>
+                </svg>
+                Discord Community
+            </a>
+        </div>
+        <div class="text-[11px] text-indigo-200/40">ระบบยศ 2 ระดับ & XSS Protection • localStorage Persistence</div>
+    </footer>
+
+    <!-- ======================================================= -->
+    <!-- MODALS                                                  -->
+    <!-- ======================================================= -->
+
+    <!-- Google Sign-In Modal -->
+    <div id="modal-google-login" class="hidden fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div class="studio-panel rounded-2xl w-full max-w-sm p-6 fade-in space-y-4">
+            <div class="flex items-center justify-between border-b border-indigo-500/20 pb-3">
+                <h3 class="font-bold text-white text-base">เข้าสู่ระบบด้วย Google</h3>
+                <button onclick="closeModal('modal-google-login')" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <p class="text-xs text-slate-400">กรอกอีเมล Google ของคุณเพื่อเข้าสู่ระบบ (สิทธิ์ Admin สงวนไว้เฉพาะอีเมลที่กำหนดเท่านั้น)</p>
+            <form onsubmit="handleGoogleLogin(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs text-slate-300 mb-1">อีเมล Google *</label>
+                    <input id="google-email-input" type="email" required placeholder="example@gmail.com" class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-amber-400">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-300 mb-1">ชื่อที่แสดง (ไม่บังคับ)</label>
+                    <input id="google-name-input" type="text" placeholder="ใช้ชื่อหน้า @ โดยอัตโนมัติ" class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-amber-400">
+                </div>
+                <button type="submit" class="w-full py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-900 font-semibold text-sm transition">ยืนยันเข้าสู่ระบบ</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Edit Addon Modal -->
+    <div id="modal-edit-addon" class="hidden fixed inset-0 z-[68] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
+        <div class="studio-panel rounded-2xl w-full max-w-2xl p-6 fade-in space-y-4 my-auto">
+            <div class="flex items-center justify-between border-b border-indigo-500/20 pb-3">
+                <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                    <i data-lucide="pencil" class="w-5 h-5 text-amber-400"></i> แก้ไขผลงาน (ไม่เสียยอดโหลด & รีวิว)
+                </h3>
+                <button onclick="closeModal('modal-edit-addon')" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form onsubmit="handleSaveEditAddon(event)" class="space-y-4">
+                <input type="hidden" id="edit-addon-id">
+                <div class="grid sm:grid-cols-2 gap-4">
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs text-slate-300 mb-1">ชื่อผลงาน *</label>
+                        <input id="edit-title" type="text" required class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-amber-400">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-300 mb-1">หมวดหมู่ / ประเภท *</label>
+                        <select id="edit-category" required class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3 py-2.5 text-sm text-white outline-none focus:border-amber-400"></select>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-300 mb-1">เวอร์ชัน *</label>
+                        <select id="edit-version" required class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3 py-2.5 text-sm text-white outline-none focus:border-amber-400"></select>
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs text-slate-300 mb-1">ลิงก์ดาวน์โหลดภายนอก *</label>
+                        <input id="edit-link" type="url" required class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-amber-400">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs text-slate-300 mb-1">แท็กค้นหา (Tags)</label>
+                        <input id="edit-tags" type="text" placeholder="เช่น #เอาชีวิตรอด #แปลไทย" class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-amber-400">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-300 mb-1">แพลตฟอร์มที่รองรับ (Platform)</label>
+                        <select id="edit-platform" class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3 py-2.5 text-sm text-white outline-none focus:border-amber-400">
+                            <option value="MCPE / Bedrock">MCPE / Bedrock (มือถือ & คอม)</option>
+                            <option value="Java Edition">Java Edition (คอม)</option>
+                            <option value="All Platforms">ทุกแพลตฟอร์ม / เว็บ</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-300 mb-1">ลิงก์วิดีโอ YouTube (ไม่บังคับ)</label>
+                        <input id="edit-youtube" type="url" placeholder="https://www.youtube.com/watch?v=..." class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-amber-400">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs text-slate-300 mb-1">คำอธิบาย & วิธีติดตั้ง</label>
+                        <textarea id="edit-desc" rows="4" class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-amber-400"></textarea>
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs text-slate-300 mb-1">บันทึกประวัติการอัปเดต (Changelog)</label>
+                        <textarea id="edit-changelog" rows="3" placeholder="เช่น v1.1 - แก้บั๊กไอเทมหาย และปรับปรุงคำแปลภาษาไทย" class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-amber-400"></textarea>
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('modal-edit-addon')" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-sm">ยกเลิก</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl studio-btn-primary text-white text-sm font-semibold">บันทึกการแก้ไข</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Addon Detail Modal -->
+    <div id="modal-detail" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
+        <div class="studio-panel rounded-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto fade-in relative my-auto">
+            <button onclick="closeModal('modal-detail')" class="sticky top-3 float-right mr-3 mt-3 z-10 w-8 h-8 rounded-full bg-black/60 hover:bg-black text-white flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+            <div id="modal-detail-body"></div>
+        </div>
+    </div>
+
+    <!-- Lightbox Modal -->
+    <div id="modal-lightbox" onclick="closeModal('modal-lightbox')" class="hidden fixed inset-0 z-[85] flex items-center justify-center p-4 bg-black/92 backdrop-blur-sm cursor-zoom-out">
+        <img id="lightbox-img" src="" alt="Preview" class="max-w-full max-h-[90vh] rounded-xl shadow-2xl border border-indigo-400/30">
+    </div>
+
+    <!-- Creator Profile Modal -->
+    <div id="modal-creator-profile" class="hidden fixed inset-0 z-[66] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
+        <div class="studio-panel rounded-none sm:rounded-3xl w-full max-w-6xl min-h-[82vh] max-h-[94vh] overflow-y-auto p-5 sm:p-8 fade-in space-y-6 my-auto relative border border-indigo-400/25 shadow-2xl">
+            <button onclick="closeModal('modal-creator-profile')" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-black/50 hover:bg-black text-white flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+            <div id="modal-creator-body"></div>
+        </div>
+    </div>
+
+    <!-- Edit Creator Profile Modal -->
+    <div id="modal-edit-creator-profile" class="hidden fixed inset-0 z-[75] flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm overflow-y-auto">
+        <div class="studio-panel rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 fade-in my-auto">
+            <div class="flex items-center justify-between mb-4"><h3 class="text-lg font-bold text-white">ตั้งค่าโปรไฟล์ผู้สร้าง</h3><button type="button" onclick="closeModal('modal-edit-creator-profile')" class="text-slate-400 hover:text-white"><i data-lucide="x"></i></button></div>
+            <div id="edit-creator-profile-body"></div>
+        </div>
+    </div>
+
+    <!-- Report Modal (Multi-Image Evidence) -->
+    <div id="modal-report" class="hidden fixed inset-0 z-[65] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div class="studio-panel rounded-2xl w-full max-w-lg p-6 fade-in space-y-4">
+            <div class="flex items-center justify-between border-b border-indigo-500/20 pb-3">
+                <h3 class="text-lg font-bold text-white flex items-center gap-2"><i data-lucide="flag" class="w-5 h-5 text-rose-400"></i> แจ้งปัญหา / ละเมิดกฎ</h3>
+                <button onclick="closeModal('modal-report')" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form onsubmit="submitReportFromModal(event)" class="space-y-4">
+                <input type="hidden" id="rep-addon-id">
+                <div id="rep-addon-title" class="text-sm font-semibold text-amber-300 bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3.5 py-2"></div>
+                <div>
+                    <label class="block text-xs text-slate-300 mb-1">ประเภทการแจ้ง *</label>
+                    <select id="rep-type" class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3 py-2.5 text-sm text-white outline-none focus:border-rose-500">
+                        <option value="bug">แจ้งบั๊กในตัว Addon (ส่งถึงผู้สร้าง)</option>
+                        <option value="violation">แจ้งละเมิดกฎ / ไวรัส / ลิงก์เสีย (ส่งถึงแอดมิน)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-300 mb-1">รายละเอียดปัญหา *</label>
+                    <textarea id="rep-message" required rows="3" placeholder="อธิบายปัญหาที่พบอย่างชัดเจน..." class="w-full bg-[#0b0c18] border border-indigo-500/25 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-rose-500"></textarea>
+                </div>
+                <div class="bg-[#0b0c18] border border-indigo-500/25 rounded-xl p-3.5 space-y-2">
+                    <label class="block text-xs font-medium text-sky-300">แนบรูปภาพหลักฐาน (ไม่บังคับ - สูงสุด 4 รูป)</label>
+                    <input id="rep-images-input" type="file" accept="image/*" multiple onchange="handleReportImagesSelect(event)" class="block w-full text-xs text-slate-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-sky-600 file:text-white cursor-pointer">
+                    <div id="rep-images-preview" class="flex flex-wrap gap-2 pt-1"></div>
+                </div>
+                <div class="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-xl px-3 py-2">
+                    สถานะเริ่มต้นจะเป็น <strong>"รอดำเนินการ"</strong> เสมอ จนกว่าผู้สร้างหรือแอดมินจะเข้ามาตรวจสอบ
+                </div>
+                <div class="flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('modal-report')" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-sm">ยกเลิก</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-semibold">ส่งรายงาน</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+
+    <!-- Custom confirmation modal (replaces native browser confirm dialogs) -->
+    <div id="modal-confirm-action" class="hidden fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+        <div class="studio-panel w-full max-w-md rounded-2xl border border-rose-400/25 p-5 sm:p-6 shadow-2xl fade-in">
+            <div class="flex items-start gap-3">
+                <div class="w-11 h-11 shrink-0 rounded-xl bg-rose-500/15 border border-rose-400/30 flex items-center justify-center">
+                    <i data-lucide="alert-triangle" class="w-5 h-5 text-rose-400"></i>
+                </div>
+                <div class="min-w-0 flex-1">
+                    <h3 id="confirm-modal-title" class="text-base font-bold text-white">ยืนยันการทำรายการ</h3>
+                    <p id="confirm-modal-message" class="text-sm text-slate-300 mt-2 leading-relaxed">คุณต้องการดำเนินการต่อหรือไม่?</p>
+                </div>
+                <button type="button" onclick="document.getElementById('confirm-modal-cancel').click()" class="text-slate-400 hover:text-white" aria-label="ปิดหน้าต่าง"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div class="flex justify-end gap-2 mt-6">
+                <button id="confirm-modal-cancel" type="button" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold">ยกเลิก</button>
+                <button id="confirm-modal-ok" type="button" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-bold">ยืนยัน</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======================================================= -->
+    <!-- APPLICATION LOGIC (localStorage Persistence)            -->
+    <!-- ======================================================= -->
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js"></script>
+    <script src="assets/js/firebase-config.js"></script>
+    <script src="assets/js/app.js"></script>
+</body>
+</html>
