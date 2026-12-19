@@ -7,3 +7,5 @@ const firebaseConfig = {
   appId: "1:646367528929:web:e540ba265069743e1334a0",
   measurementId: "G-L0R9WGELES"
 };
+
+window.firebaseConfig = firebaseConfig;
