@@ -1,11 +1,11 @@
 const firebaseConfig = {
-  apiKey: "AIzaSyDZaZpz-Ns6xQlydoTTMi0rUHcYPDsGLj0",
-  authDomain: "addonhub-th.firebaseapp.com",
-  projectId: "addonhub-th",
-  storageBucket: "addonhub-th.firebasestorage.app",
-  messagingSenderId: "646367528929",
-  appId: "1:646367528929:web:e540ba265069743e1334a0",
-  measurementId: "G-L0R9WGELES"
+  apiKey: "AIzaSyXXXXXXXX",
+  authDomain: "my-project.firebaseapp.com",
+  databaseURL: "https://my-project-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "my-project",
+  storageBucket: "my-project.firebasestorage.app",
+  messagingSenderId: "123456789",
+  appId: "1:123456789:web:abcdef"
 };
 
 window.firebaseConfig = firebaseConfig;
