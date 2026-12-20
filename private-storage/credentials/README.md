@@ -1,5 +1,10 @@
 # Private credential storage
 
-ไม่จัดเก็บรหัสผ่านในเว็บหรือ localStorage อีกต่อไป การยืนยันตัวตนทำผ่าน Firebase Authentication (Google Provider) โดยตรง
+พื้นที่นี้สงวนไว้สำหรับข้อมูลยืนยันตัวตนที่จัดเก็บฝั่งเซิร์ฟเวอร์เท่านั้น
 
-ห้ามเพิ่ม private keys, service-account JSON หรือรหัสลับ Firebase Admin ลงในโฟลเดอร์ `assets/` หรือไฟล์ที่ส่งไปยัง browser. หากเพิ่ม Cloud Functions ในอนาคต ให้เก็บ secret ด้วย Firebase Functions Secret Manager.
+- ห้ามเก็บรหัสผ่านเป็นข้อความธรรมดา
+- ห้ามนำข้อมูลในโฟลเดอร์นี้ไปไว้ใน `public/` หรือ `assets/`
+- ห้ามส่ง password hash กลับไปยังหน้าเว็บ
+- ห้ามใช้ localStorage เป็นที่เก็บรหัสผ่าน
+
+**สถานะต้นฉบับ:** ระบบเดิมเป็น localStorage demo และยังไม่มี backend ตรวจสอบรหัสผ่านจริง จึงยังไม่มี credential database จนกว่าจะกำหนดผู้ให้บริการยืนยันตัวตน
