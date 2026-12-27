@@ -271,15 +271,33 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
             ref.on('value', snapshot => {
                 const remote = snapshot.val();
                 if (!remote || typeof remote !== 'object') {
-                    queueFirebaseStateWrite(state);
+                    console.warn('[AddonHub Firebase] sharedState is empty. No demo data was uploaded automatically.');
+                    // Only discard bundled demo records when this browser has no saved user state.
+                    // Existing local data is preserved for migration on the next intentional save.
+                    if (!localStorage.getItem(STORAGE_KEY)) {
+                        state.users = [];
+                        state.addons = [];
+                        state.reports = [];
+                        state.notifications = [];
+                        state.announcements = [];
+                        state.loginLogs = [];
+                        state.logs = [];
+                        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                    }
+                    if (typeof renderAdminDashboard === 'function' && isAuthorizedAdmin()) renderAdminDashboard();
+                    if (typeof renderExploreGrid === 'function') renderExploreGrid();
                     return;
                 }
                 const beforeIds = new Set((state.notifications || []).map(n => n.id));
                 const localUser = state.currentUser;
                 applyingFirebaseState = true;
                 Object.assign(state, remote, { currentUser: localUser });
-                state.notifications = Array.isArray(state.notifications) ? state.notifications : [];
-                state.announcements = Array.isArray(state.announcements) ? state.announcements : [];
+                state.settings = Object.assign({}, DEFAULT_STATE.settings, state.settings || {});
+                ['users','addons','reports','notifications','announcements','loginLogs','logs'].forEach(key => {
+                    if (!Array.isArray(state[key])) state[key] = [];
+                });
+                state.settings.subCategories = Array.isArray(state.settings.subCategories) ? state.settings.subCategories : [];
+                state.settings.versions = Array.isArray(state.settings.versions) ? state.settings.versions : ['ทุกเวอร์ชัน'];
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
                 applyingFirebaseState = false;
                 if (localUser) {
@@ -293,7 +311,20 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
                 if (typeof applyBranding === 'function') applyBranding();
                 if (typeof renderCommunityAnnouncements === 'function') renderCommunityAnnouncements();
                 if (typeof renderAdminAnnouncements === 'function') renderAdminAnnouncements();
-            }, err => console.error('Firebase realtime listener failed:', err));
+                if (typeof renderAdminDashboard === 'function' && isAuthorizedAdmin()) {
+                    try { renderAdminDashboard(); }
+                    catch (renderErr) { console.error('[AddonHub Admin] Render after Firebase update failed:', renderErr); }
+                }
+                if (typeof renderExploreGrid === 'function') renderExploreGrid();
+                console.info('[AddonHub Firebase] sharedState loaded:', {
+                    users: state.users.length, addons: state.addons.length,
+                    reports: state.reports.length, logs: state.logs.length,
+                    loginLogs: state.loginLogs.length
+                });
+            }, err => {
+                console.error('[AddonHub Firebase] Realtime Database listener failed:', err);
+                showToast('โหลดข้อมูลจาก Firebase ไม่สำเร็จ กรุณาตรวจสอบ Database Rules และ URL', 'error');
+            });
         }
         function writeState(s) {
             try {
@@ -938,9 +969,9 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
                         <i data-lucide="bell" class="w-4 h-4"></i>
                         ${unreadCount > 0 ? `<span class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">${unreadCount}</span>` : ''}
                     </button>
-                    <div class="hidden sm:flex flex-col text-right mr-1">
-                        <span class="text-xs font-semibold text-white leading-tight flex items-center justify-end gap-1.5">${escapeHTML(state.currentUser.name)} ${getRankBadgeHTML(state.currentUser.email, true)}</span>
-                        <span class="text-[10px] text-indigo-300">${escapeHTML(getAccountRole(state.currentUser.email).icon + ' ' + getAccountRole(state.currentUser.email).th)}</span>
+                    <div class="hidden sm:flex items-center gap-2 min-w-0">
+                        <span class="text-xs font-semibold text-white leading-none whitespace-nowrap">${escapeHTML(state.currentUser.name)}</span>
+                        <span class="inline-flex items-center">${getRankBadgeHTML(state.currentUser.email, true)}</span>
                     </div>
                     <button onclick="logout()" class="px-3 py-1.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 hover:bg-rose-500/25 text-xs font-medium">ออก</button>
                 `;
@@ -1934,6 +1965,7 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
             refreshIcons();
         }
         function toggleAdminPick(id) {
+            if (!isAuthorizedAdmin()) { showToast('ไม่มีสิทธิ์ดำเนินการ', 'error'); return; }
             const a = state.addons.find(x => x.id === id);
             if (!a) return;
             a.isAdminPick = !a.isAdminPick;
@@ -1956,7 +1988,7 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
             applyBranding();
         }
         function toggleBanUser(email) {
-            if (email === ADMIN_EMAIL) return;
+            if (!isAuthorizedAdmin() || email === ADMIN_EMAIL) return;
             const u = state.users.find(x => x.email === email);
             if (!u) return;
             u.banned = !u.banned;
@@ -1965,6 +1997,7 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
             renderAdminDashboard();
         }
         function updateReportStatus(id, status) {
+            if (!isAuthorizedAdmin()) { showToast('ไม่มีสิทธิ์ดำเนินการ', 'error'); return; }
             const r = state.reports.find(x => x.id === id);
             if (!r) return;
             r.status = status;
@@ -1977,6 +2010,7 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
             applyBranding();
         }
         function saveAdminReportNote(id) {
+            if (!isAuthorizedAdmin()) { showToast('ไม่มีสิทธิ์ดำเนินการ', 'error'); return; }
             const r = state.reports.find(x => x.id === id);
             const inp = document.getElementById(`admin-note-${id}`);
             if (!r || !inp) return;
@@ -2258,10 +2292,14 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
                     <div class="text-2xl font-bold text-${col}-400 mt-1">${val}</div>
                 </div>`).join('');
 
-            const maxDL = Math.max(1, ...state.settings.subCategories.map(c =>
-                state.addons.filter(a => a.category === c).reduce((s, a) => s + a.downloads, 0)
+            const addonCategories = [...new Set(state.addons.map(a => String(a.category || '').trim()).filter(Boolean))];
+            const categories = [...new Set([...(state.settings.subCategories || []), ...addonCategories])];
+            const chartEl = document.getElementById('admin-cat-chart');
+            const top5El = document.getElementById('admin-top5-list');
+            const maxDL = Math.max(1, ...categories.map(c =>
+                state.addons.filter(a => a.category === c).reduce((sum, a) => sum + (Number(a.downloads) || 0), 0)
             ));
-            document.getElementById('admin-cat-chart').innerHTML = state.settings.subCategories.map(c => {
+            if (chartEl) chartEl.innerHTML = categories.length ? categories.map(c => {
                 const sum = state.addons.filter(a => a.category === c).reduce((s, a) => s + a.downloads, 0);
                 const pct = Math.round((sum / maxDL) * 100);
                 return `
@@ -2269,19 +2307,20 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
                         <div class="flex justify-between text-xs"><span class="text-slate-300">${escapeHTML(c)}</span><span class="text-amber-300 font-semibold">${sum.toLocaleString()}</span></div>
                         <div class="w-full h-2.5 bg-[#0b0c18] rounded-full overflow-hidden"><div class="h-full bg-gradient-to-r from-indigo-500 to-amber-400 rounded-full" style="width:${pct}%"></div></div>
                     </div>`;
-            }).join('');
+            }).join('') : '<div class="text-sm text-slate-500 text-center py-6">ยังไม่มีข้อมูลยอดดาวน์โหลดตามหมวดหมู่</div>';
 
-            const top5 = [...state.addons].sort((a, b) => b.downloads - a.downloads).slice(0, 5);
-            document.getElementById('admin-top5-list').innerHTML = top5.map((a, i) => `
+            const top5 = [...state.addons].sort((a, b) => (Number(b.downloads) || 0) - (Number(a.downloads) || 0)).slice(0, 5);
+            if (top5El) top5El.innerHTML = top5.length ? top5.map((a, i) => `
                 <div class="flex items-center justify-between bg-[#0b0c18] border border-indigo-500/20 rounded-xl px-3.5 py-2.5 text-xs">
                     <div class="flex items-center gap-2.5 min-w-0">
                         <span class="w-6 h-6 rounded-lg bg-amber-400/20 text-amber-300 font-bold flex items-center justify-center shrink-0">${i + 1}</span>
                         <span class="text-white font-medium truncate">${escapeHTML(a.title)}</span>
                     </div>
                     <span class="text-sky-400 font-semibold shrink-0 ml-2">${a.downloads.toLocaleString()}</span>
-                </div>`).join('');
+                </div>`).join('') : '<div class="text-sm text-slate-500 text-center py-6">ยังไม่มีผลงานในฐานข้อมูล</div>';
 
-            document.getElementById('admin-addons-tbody').innerHTML = state.addons.map(a => `
+            const addonsTbody = document.getElementById('admin-addons-tbody');
+            if (addonsTbody) addonsTbody.innerHTML = state.addons.length ? state.addons.map(a => `
                 <tr class="hover:bg-[#0b0c18]/60">
                     <td class="py-3 font-medium text-white">${escapeHTML(a.title)}</td>
                     <td class="py-3 text-indigo-200/70">${escapeHTML(a.category)} / ${escapeHTML(a.version)}</td>
@@ -2298,10 +2337,11 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
                         <button onclick="openEditAddonModal('${escapeHTML(a.id)}')" class="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-400/35 text-amber-300">แก้</button>
                         <button onclick="deleteAddon('${escapeHTML(a.id)}')" class="px-2.5 py-1 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-300">ลบ</button>
                     </td>
-                </tr>`).join('');
+                </tr>`).join('') : '<tr><td colspan="7" class="py-8 text-center text-slate-500">ยังไม่มีผลงานในฐานข้อมูล</td></tr>';
 
             // Users Table with Role Rank Dropdown
-            document.getElementById('admin-users-tbody').innerHTML = state.users.map(u => {
+            const usersTbody = document.getElementById('admin-users-tbody');
+            if (usersTbody) usersTbody.innerHTML = state.users.length ? state.users.map(u => {
                 const { addonCount, totalDL: udl } = getUserStats(u.email);
                 const isRootAdmin = u.email === ADMIN_EMAIL;
                 return `
@@ -2331,7 +2371,7 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
                             ${isRootAdmin ? '<span class="text-slate-600">-</span>' : `<button onclick="toggleBanUser('${escapeHTML(u.email).replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-lg text-[11px] border ${u.banned ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : 'bg-rose-500/15 text-rose-300 border-rose-500/30'}">${u.banned ? 'ปลดแบน' : 'แบน'}</button>`}
                         </td>
                     </tr>`;
-            }).join('');
+            }).join('') : '<tr><td colspan="8" class="py-8 text-center text-slate-500">ยังไม่มีสมาชิกในฐานข้อมูล</td></tr>';
 
             const reviewsFeed = document.getElementById('admin-reviews-feed');
             if (reviewsFeed) reviewsFeed.innerHTML = allRevs.length === 0
@@ -2357,7 +2397,7 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
                 : 'bg-amber-500/20 text-amber-300 border-amber-500/40';
             document.getElementById('admin-reports-summary').textContent = `ทั้งหมด ${state.reports.length} เคส • รอดำเนินการ ${state.reports.filter(r => r.status === 'รอดำเนินการ').length}`;
             document.getElementById('admin-reports-list').innerHTML = state.reports.length === 0
-                ? '<div class="text-sm text-slate-500 text-center py-6">ยังไม่มีรายงานปัญหา</div>'
+                ? '<div class="text-sm text-slate-500 text-center py-6">ไม่มีรายการแจ้งปัญหา</div>'
                 : state.reports.map(r => `
                     <div class="bg-[#0b0c18] border border-indigo-500/20 rounded-xl p-4 space-y-3">
                         <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
@@ -2417,11 +2457,11 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
                     ${escapeHTML(v)} ${v !== 'ทุกเวอร์ชัน' ? `<button onclick="removeVersionOption('${escapeHTML(v).replace(/'/g, "\\'")}')" class="text-rose-400 hover:text-rose-300">×</button>` : ''}
                 </span>`).join('');
 
-            document.getElementById('admin-logs-list').innerHTML = state.logs.map(l => `
+            document.getElementById('admin-logs-list').innerHTML = (state.logs || []).length ? state.logs.map(l => `
                 <div class="bg-[#0b0c18] border border-indigo-500/20 rounded-xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs">
                     <span class="text-slate-200"><strong class="text-sky-400">${escapeHTML(l.actor)}</strong> — ${escapeHTML(l.action)}</span>
                     <span class="text-[11px] text-slate-500 shrink-0">${escapeHTML(l.time)}</span>
-                </div>`).join('');
+                </div>`).join('') : '<div class="text-sm text-slate-500 text-center py-6">ยังไม่มีบันทึกกิจกรรม</div>';
             switchAdminLogSubTab(activeAdminLogTab);
             refreshIcons();
         }
