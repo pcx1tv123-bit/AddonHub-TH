@@ -535,16 +535,16 @@ welcome to enjoy our addons.</p>
                     </h2>
                     <p class="text-xs text-indigo-200/70 mt-0.5">สิทธิ์เฉพาะบัญชี <span class="text-emerald-400 font-mono">stu69319011814@lannapoly.ac.th</span></p>
                 </div>
-                <div class="flex flex-wrap gap-1.5 bg-[#13152a] p-1.5 rounded-xl border border-indigo-500/25">
-                    <button onclick="switchAdminTab('overview')" id="atab-overview" class="atab-btn px-3 py-1.5 rounded-lg text-xs font-medium transition">1. ภาพรวม & สถิติ</button>
-                    <button onclick="switchAdminTab('addons')" id="atab-addons" class="atab-btn px-3 py-1.5 rounded-lg text-xs font-medium transition">2. ตรวจสอบ Addon/Mod</button>
-                    <button onclick="switchAdminTab('users')" id="atab-users" class="atab-btn px-3 py-1.5 rounded-lg text-xs font-medium transition">3. ผู้ใช้ & ยศ</button>
-                    <button onclick="switchAdminTab('reports')" id="atab-reports" class="atab-btn px-3 py-1.5 rounded-lg text-xs font-medium transition">5. แจ้งปัญหา</button>
-                    <button onclick="switchAdminTab('announcements')" id="atab-announcements" class="atab-btn px-3 py-1.5 rounded-lg text-xs font-medium transition">7. จัดการประกาศ</button>
-                    <button onclick="switchAdminTab('cms')" id="atab-cms" class="atab-btn px-3 py-1.5 rounded-lg text-xs font-medium transition">6. ตั้งค่าเว็บ, CMS & Backup</button>
-                    <button onclick="switchAdminTab('logs')" id="atab-logs" class="atab-btn px-3 py-1.5 rounded-lg text-xs font-medium transition">7. Audit Log</button>
-                    <button onclick="switchAdminTab('firebase')" id="atab-firebase" class="atab-btn px-3 py-1.5 rounded-lg text-xs font-medium transition">8. Firebase Setup</button>
-                </div>
+                <nav class="admin-tab-grid" aria-label="เมนูจัดการแอดมิน">
+                    <button type="button" onclick="switchAdminTab('overview')" id="atab-overview" class="atab-btn"><i data-lucide="layout-dashboard"></i><span><b>01</b> ภาพรวม & สถิติ</span></button>
+                    <button type="button" onclick="switchAdminTab('addons')" id="atab-addons" class="atab-btn"><i data-lucide="package-check"></i><span><b>02</b> ตรวจสอบ Addon/Mod</span></button>
+                    <button type="button" onclick="switchAdminTab('users')" id="atab-users" class="atab-btn"><i data-lucide="users"></i><span><b>03</b> ผู้ใช้ & ยศ</span></button>
+                    <button type="button" onclick="switchAdminTab('reports')" id="atab-reports" class="atab-btn"><i data-lucide="message-square-warning"></i><span><b>04</b> แจ้งปัญหา</span></button>
+                    <button type="button" onclick="switchAdminTab('announcements')" id="atab-announcements" class="atab-btn"><i data-lucide="megaphone"></i><span><b>05</b> จัดการประกาศ</span></button>
+                    <button type="button" onclick="switchAdminTab('cms')" id="atab-cms" class="atab-btn"><i data-lucide="settings-2"></i><span><b>06</b> ตั้งค่าเว็บ, CMS & Backup</span></button>
+                    <button type="button" onclick="switchAdminTab('logs')" id="atab-logs" class="atab-btn"><i data-lucide="scroll-text"></i><span><b>07</b> Audit Log</span></button>
+                    <button type="button" onclick="switchAdminTab('firebase')" id="atab-firebase" class="atab-btn"><i data-lucide="flame"></i><span><b>08</b> Firebase Setup</span></button>
+                </nav>
             </div>
 
             <!-- Tab 1: Overview & Analytics -->
@@ -610,7 +610,33 @@ welcome to enjoy our addons.</p>
                 </table>
             </div>
 
-            <!-- Tab 4: Site-wide Reviews Feed -->
+            <!-- Tab 4: Reports -->
+            <section id="admin-view-reports" class="hidden studio-panel rounded-2xl p-5 sm:p-6 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-indigo-500/20 pb-4">
+                    <div><h3 class="text-base font-bold text-white flex items-center gap-2"><i data-lucide="message-square-warning" class="w-5 h-5 text-amber-300"></i> ศูนย์รับแจ้งปัญหา</h3><p class="text-xs text-slate-400 mt-1">ตรวจสอบรายงานจากสมาชิก ติดตามสถานะ และบันทึกคำตอบจากแอดมิน</p></div>
+                    <span id="admin-reports-summary" class="rounded-xl border border-indigo-400/20 bg-[#0b0c18] px-3 py-2 text-xs text-indigo-200">กำลังโหลดรายการ...</span>
+                </div>
+                <div id="admin-reports-list" class="space-y-3"></div>
+            </section>
+
+            <!-- Tab 5: Announcements -->
+            <section id="admin-view-announcements" class="hidden grid lg:grid-cols-12 gap-5">
+                <div class="lg:col-span-7 studio-panel rounded-2xl p-5 sm:p-6 space-y-4">
+                    <div class="flex items-center gap-3"><div class="w-10 h-10 rounded-xl bg-amber-400/10 text-amber-300 grid place-items-center"><i data-lucide="megaphone" class="w-5 h-5"></i></div><div><h3 class="font-bold text-white">สร้าง / แก้ไขประกาศ</h3><p class="text-xs text-slate-400">ประกาศจะแจ้งเตือนไปยังบัญชีสมาชิกเมื่อเผยแพร่</p></div></div>
+                    <input id="announcement-edit-id" type="hidden">
+                    <label class="block text-xs text-slate-300">หัวข้อประกาศ<input id="announcement-title" oninput="updateAnnouncementPreview()" maxlength="140" class="mt-1 w-full rounded-xl bg-[#0b0c18] border border-indigo-500/25 px-3 py-2.5 text-sm text-white outline-none focus:border-amber-400" placeholder="ระบุหัวข้อประกาศ"></label>
+                    <label class="block text-xs text-slate-300">ประเภทประกาศ<select id="announcement-category" onchange="updateAnnouncementPreview()" class="mt-1 w-full rounded-xl bg-[#0b0c18] border border-indigo-500/25 px-3 py-2.5 text-sm text-white"><option>ประกาศสำคัญ</option><option>ข่าวสาร</option><option>อัปเดตระบบ</option><option>กิจกรรม</option><option>แจ้งปิดปรับปรุง</option></select></label>
+                    <label class="block text-xs text-slate-300">รายละเอียด<textarea id="announcement-body" oninput="updateAnnouncementPreview()" rows="5" class="mt-1 w-full rounded-xl bg-[#0b0c18] border border-indigo-500/25 px-3 py-2.5 text-sm text-white outline-none focus:border-amber-400" placeholder="เขียนรายละเอียดประกาศ..."></textarea></label>
+                    <label class="block text-xs text-slate-300">ลิงก์เพิ่มเติม (ไม่บังคับ)<input id="announcement-link" oninput="updateAnnouncementPreview()" type="url" class="mt-1 w-full rounded-xl bg-[#0b0c18] border border-indigo-500/25 px-3 py-2.5 text-sm text-white outline-none focus:border-amber-400" placeholder="https://..."></label>
+                    <label class="block text-xs text-slate-300">รูปภาพประกาศ (ไม่เกิน 3 MB)<input id="announcement-image" type="file" accept="image/*" onchange="previewAnnouncementFile(this)" class="mt-1 block w-full text-xs text-slate-400 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-500/20 file:px-3 file:py-2 file:text-indigo-200"></label>
+                    <div class="flex flex-wrap gap-2"><button type="button" onclick="saveAnnouncement()" class="rounded-xl bg-amber-400 px-5 py-2.5 text-sm font-bold text-slate-950">บันทึกและเผยแพร่</button><button type="button" onclick="resetAnnouncementForm()" class="rounded-xl border border-indigo-400/25 px-4 py-2.5 text-sm text-slate-300">ล้างแบบฟอร์ม</button></div>
+                </div>
+                <div class="lg:col-span-5 studio-panel rounded-2xl p-5 space-y-3">
+                    <h3 class="font-bold text-white text-sm">ตัวอย่างประกาศ</h3>
+                    <article class="rounded-xl border border-indigo-400/20 bg-[#0b0c18] p-4 space-y-3"><div class="flex items-center justify-between gap-2"><span id="announcement-preview-category" class="rounded-lg bg-amber-400/10 px-2.5 py-1 text-[11px] text-amber-300">ประกาศสำคัญ</span><span id="announcement-preview-time" class="text-[10px] text-slate-500">เวลาไทย</span></div><div id="announcement-preview-image-wrap" class="hidden overflow-hidden rounded-lg"><img id="announcement-preview-image" class="max-h-52 w-full object-contain" alt="ตัวอย่างรูปประกาศ"></div><h4 id="announcement-preview-title" class="font-bold text-white">หัวข้อประกาศจะแสดงที่นี่</h4><p id="announcement-preview-body" class="whitespace-pre-line text-xs leading-6 text-slate-300">รายละเอียดประกาศจะแสดงที่นี่</p><a id="announcement-preview-link" class="hidden text-xs text-sky-300" target="_blank" rel="noopener">อ่านเพิ่มเติม ↗</a><p class="text-[10px] text-slate-500">ประกาศโดย <span id="announcement-preview-author">Admin</span></p></article>
+                </div>
+                <div class="lg:col-span-12 studio-panel rounded-2xl p-5 space-y-3"><div class="flex items-center justify-between gap-2"><h3 class="font-bold text-white">รายการประกาศทั้งหมด</h3><span class="text-xs text-slate-500">จัดการ แก้ไข / เผยแพร่ / ซ่อน / ลบ</span></div><div id="admin-announcements-list" class="space-y-2"></div></div>
+            </section>
 
             <div id="admin-view-cms" class="hidden grid lg:grid-cols-12 gap-5">
                 <!-- Left Column: Hero Backdrop, Logo & Brand Texts -->

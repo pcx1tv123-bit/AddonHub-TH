@@ -1921,13 +1921,17 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
         function switchAdminTab(tab) {
             ['overview', 'addons', 'users', 'reports', 'announcements', 'cms', 'logs', 'firebase'].forEach(t => {
                 const view = document.getElementById(`admin-view-${t}`); if (view) view.classList.toggle('hidden', t !== tab);
-                const btn = document.getElementById(`atab-${t}`); if (btn) btn.className = t === tab
-                    ? 'atab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-400 text-slate-950 transition'
-                    : 'atab-btn px-3 py-1.5 rounded-lg text-xs font-medium text-indigo-200/70 hover:text-white transition';
+                const btn = document.getElementById(`atab-${t}`);
+                if (btn) {
+                    btn.classList.toggle('active', t === tab);
+                    if (t === tab) btn.setAttribute('aria-current', 'page');
+                    else btn.removeAttribute('aria-current');
+                }
             });
             renderAdminDashboard();
-            if (tab === 'announcements') { renderAdminAnnouncements(); startAnnouncementPreviewClock(); }
+            if (tab === 'announcements') { renderAdminAnnouncements(); startAnnouncementPreviewClock(); updateAnnouncementPreview(); }
             if (tab === 'firebase') renderAdminFirebaseSettings();
+            refreshIcons();
         }
         function toggleAdminPick(id) {
             const a = state.addons.find(x => x.id === id);
