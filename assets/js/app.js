@@ -5,6 +5,7 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
         const ROLE_RANKS = {
             admin:    { label: 'Admin', th: 'ผู้ดูแลระบบ', icon: '👑', cls: 'bg-amber-400/20 text-amber-300 border-amber-400/45' },
             mod:      { label: 'Moderator', th: 'ทีมงานตรวจสอบ', icon: '🛡', cls: 'bg-purple-500/20 text-purple-300 border-purple-400/45' },
+            vip:      { label: 'VIP', th: 'VIP', icon: '💎', cls: 'bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-400/45' },
             verified: { label: 'Verified', th: 'นักสร้างยืนยันตัวตน', icon: '✔', cls: 'bg-sky-500/20 text-sky-300 border-sky-400/45' },
             member:   { label: 'Member', th: 'สมาชิกทั่วไป', icon: '', cls: 'bg-indigo-500/15 text-slate-300 border-indigo-400/25' }
         };
@@ -51,7 +52,7 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
                 heroGreeting: 'Hello,\nwelcome to enjoy our addons.',
                 heroYear: '2026',
                 heroHeadline: 'AddonHub TH แหล่งรวมมอด',
-                heroDescription: 'ศูนย์รวม Addon, Picular คุณภาพสำหรับผู้เล่นและนักสร้างไทย เผยแพร่ได้ทันที พร้อมระบบยศ รีวิว ดาวน์โหลด และแจ้งปัญหาแบบครบวงจร',
+                heroDescription: 'ศูนย์รวม Addon, Picular คุณภาพสำหรับผู้เล่นและนักสร้างไทย เผยแพร่ได้ทันที พร้อมระบบดาวน์โหลดและแจ้งปัญหาแบบครบวงจร',
                 heroTagline: 'สร้างสรรค์ · แบ่งปัน · ดาวน์โหลดได้อย่างมั่นใจ',
                 heroCopyright: 'Copyright 2026 © AddonHub TH',
                 discordServerName: 'AddonHub TH Community',
@@ -212,70 +213,36 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
         // Firebase Realtime Database sync. currentUser is kept locally per browser and is never shared.
         let addonHubDb = null;
         let addonHubAuth = null;
-        let addonHubStorage = null;
         let firebaseWriteTimer = null;
-        let googleAuthReady = false;
-        let authStateResolved = false;
         let applyingFirebaseState = false;
         function initAddonHubFirebase() {
             try {
+                // The bundled config is the source of truth. Ignore stale browser config
+                // from a different Firebase project so the app connects to AddonHub TH.
+                const bundledConfig = window.ADDONHUB_FIREBASE_CONFIG;
                 const savedConfig = localStorage.getItem('addonhub_firebase_web_config');
                 if (savedConfig) {
-                    const parsedConfig = JSON.parse(savedConfig);
-                    if (parsedConfig && typeof parsedConfig === 'object') window.ADDONHUB_FIREBASE_CONFIG = parsedConfig;
+                    try {
+                        const parsedConfig = JSON.parse(savedConfig);
+                        if (parsedConfig && parsedConfig.projectId === bundledConfig?.projectId) {
+                            window.ADDONHUB_FIREBASE_CONFIG = { ...bundledConfig, ...parsedConfig };
+                        } else {
+                            localStorage.removeItem('addonhub_firebase_web_config');
+                        }
+                    } catch (_) {
+                        localStorage.removeItem('addonhub_firebase_web_config');
+                    }
                 }
                 const cfg = window.ADDONHUB_FIREBASE_CONFIG;
-                if (!cfg || !cfg.apiKey || String(cfg.projectId || '').includes('YOUR_') || !window.firebase?.initializeApp) return false;
+                if (!cfg || !cfg.apiKey || !cfg.authDomain || !cfg.databaseURL || !cfg.storageBucket ||
+                    String(cfg.projectId || '').includes('YOUR_') || !window.firebase?.database || !window.firebase?.auth || !window.firebase?.storage) return false;
                 if (!firebase.apps.length) firebase.initializeApp(cfg);
-                try { addonHubDb = firebase.database(); } catch (dbErr) {
-                    addonHubDb = null;
-                    console.warn('Firebase Realtime Database is not configured; Google Auth and Storage remain available.', dbErr);
-                }
-                addonHubStorage = firebase.storage();
+                addonHubDb = firebase.database();
                 addonHubAuth = firebase.auth();
-                googleAuthReady = true;
                 addonHubAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(console.warn);
-                addonHubAuth.onAuthStateChanged(async (fbUser) => {
-                    authStateResolved = true;
-                    if (!fbUser) {
-                        if (state.currentUser?.provider === 'google') {
-                            state.currentUser = null;
-                            writeState(state);
-                            applyBranding();
-                        }
-                        return;
-                    }
-                    const email = String(fbUser.email || '').toLowerCase();
-                    if (!email || !fbUser.emailVerified) {
-                        await addonHubAuth.signOut();
-                        showToast('บัญชี Google นี้ยังไม่ยืนยันอีเมล', 'warning');
-                        return;
-                    }
-                    let user = state.users.find(x => String(x.email || '').toLowerCase() === email);
-                    if (!user) {
-                        user = {
-                            email,
-                            name: fbUser.displayName || email.split('@')[0],
-                            role: email === ADMIN_EMAIL ? 'admin' : 'user',
-                            rank: email === ADMIN_EMAIL ? 'admin' : 'member',
-                            provider: 'google',
-                            joinedAt: nowStr().slice(0, 10),
-                            loginCount: 0, banned: false, favorites: []
-                        };
-                        state.users.push(user);
-                    } else {
-                        user.provider = 'google';
-                        user.role = email === ADMIN_EMAIL ? 'admin' : 'user';
-                        if (email === ADMIN_EMAIL) user.rank = 'admin';
-                        // รักษาชื่อเดิมที่ผู้ใช้ตั้งไว้ ไม่เขียนทับด้วยชื่อ Google
-                    }
-                    if (state.currentUser?.email !== email) completeLogin(user);
-                    else {
-                        state.currentUser = user;
-                        applyBranding();
-                    }
-                    writeState(state);
-                });
+                // Initialize Storage here as well; media helpers use the default bucket.
+                firebase.storage();
+                console.info(`[AddonHub Firebase] Connected to project: ${cfg.projectId}`);
                 return true;
             } catch (err) {
                 console.warn('Firebase initialization unavailable:', err);
@@ -287,46 +254,15 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
             delete copy.currentUser;
             return copy;
         }
-        function stripInlineImages(value) {
-            if (Array.isArray(value)) return value.map(stripInlineImages);
-            if (value && typeof value === 'object') {
-                const out = {};
-                Object.keys(value).forEach(key => { out[key] = stripInlineImages(value[key]); });
-                return out;
-            }
-            return typeof value === 'string' && value.startsWith('data:image/') ? '' : value;
-        }
-        async function migrateMediaTree(value, path = 'site') {
-            if (Array.isArray(value)) {
-                const result = [];
-                for (let i = 0; i < value.length; i++) result.push(await migrateMediaTree(value[i], `${path}/${i}`));
-                return result;
-            }
-            if (value && typeof value === 'object') {
-                const result = {};
-                for (const [key, child] of Object.entries(value)) result[key] = await migrateMediaTree(child, `${path}/${key}`);
-                return result;
-            }
-            if (typeof value === 'string' && value.startsWith('data:image/')) {
-                const safePath = path.replace(/[^a-zA-Z0-9/_-]/g, '_').slice(0, 180);
-                return await uploadImageDataUrl(value, 'migrated', safePath);
-            }
-            return value;
-        }
         function queueFirebaseStateWrite(source) {
             if (!addonHubDb || applyingFirebaseState) return;
             clearTimeout(firebaseWriteTimer);
             const payload = serializableSharedState(source);
-            firebaseWriteTimer = setTimeout(async () => {
-                try {
-                    const mediaSafePayload = await migrateMediaTree(payload);
-                    await addonHubDb.ref('addonhub_th/sharedState').set(mediaSafePayload);
-                    // Keep browser storage metadata-only; image binaries live in Firebase Storage.
-                    localStorage.setItem(STORAGE_KEY, JSON.stringify(stripInlineImages(mediaSafePayload)));
-                } catch (err) {
+            firebaseWriteTimer = setTimeout(() => {
+                addonHubDb.ref('addonhub_th/sharedState').set(payload).catch(err => {
                     console.error('Firebase save failed:', err);
-                    showToast('บันทึกข้อมูลหรืออัปโหลดรูปไป Firebase ไม่สำเร็จ กรุณาตรวจสอบ Storage Rules', 'warning');
-                }
+                    showToast('บันทึก Firebase ไม่สำเร็จ กรุณาตรวจสอบการตั้งค่าและสิทธิ์ฐานข้อมูล', 'warning');
+                });
             }, 250);
         }
         function loadFirebaseState() {
@@ -361,7 +297,7 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
         }
         function writeState(s) {
             try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(stripInlineImages(serializableSharedState(s))));
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
                 queueFirebaseStateWrite(s);
                 return true;
             } catch (e) {
@@ -444,54 +380,9 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
                         <img src="${escapeHTML(a.coverImage || placeholderCover(a.category))}" class="w-16 h-12 rounded-lg object-cover shrink-0">
                         <div class="min-w-0 flex-1">
                             <div class="text-xs font-bold text-white truncate">${escapeHTML(a.title)}</div>
-                            <div class="text-[10px] text-indigo-200/70 truncate">${escapeHTML(a.category)} • ★ ${getAvgRating(a).toFixed(1)}</div>
+                            <div class="text-[10px] text-indigo-200/70 truncate">${escapeHTML(a.category)}</div>
                         </div>
                     </div>`).join('');
-        }
-
-        // ----- Top Creators Leaderboard -----
-        function renderTopCreators() {
-            const el = document.getElementById('top-creators-list');
-            if (!el) return;
-            const ranked = state.users
-                .map(u => {
-                    const stats = getUserStats(u.email);
-                    return { ...u, ...stats };
-                })
-                .filter(u => u.addonCount > 0 || u.totalDL > 0)
-                .sort((a, b) => b.totalDL - a.totalDL)
-                .slice(0, 3);
-            const medals = ['🥇', '🥈', '🥉'];
-            el.innerHTML = ranked.length === 0
-                ? `<div class="text-xs text-slate-400 text-center py-6">ยังไม่มีข้อมูลนักสร้าง</div>`
-                : ranked.map((u, idx) => `
-                    <div onclick="openCreatorProfile('${escapeHTML(u.email).replace(/'/g, "\\'")}')" class="flex items-center justify-between gap-3 bg-[#0b0c18]/75 border border-indigo-500/20 hover:border-amber-400/50 rounded-xl px-3.5 py-2.5 cursor-pointer transition">
-                        <div class="flex items-center gap-2.5 min-w-0">
-                            <span class="text-lg shrink-0">${medals[idx] || '🏅'}</span>
-                            <div class="min-w-0">
-                                <div class="text-xs font-bold text-white truncate flex items-center gap-1.5">${escapeHTML(u.name)} ${getRankBadgeHTML(u.email, true)}</div>
-                                <div class="text-[10px] text-indigo-200/70">${u.addonCount} ผลงาน • ${escapeHTML(getAccountRole(u.email).th)}</div>
-                            </div>
-                        </div>
-                        <span class="text-xs font-bold text-sky-400 shrink-0">${u.totalDL.toLocaleString()} โหลด</span>
-                    </div>`).join('');
-            renderMostFollowedCreators();
-        }
-
-        // ----- Most Followed Creators Leaderboard -----
-        function renderMostFollowedCreators() {
-            const el = document.getElementById('most-followed-creators-list');
-            if (!el) return;
-            const ranked = (state.users || []).map(u => ({ ...u, followerCount: getCreatorFollowers(u.email), ...getUserStats(u.email) }))
-                .filter(u => u.followerCount > 0)
-                .sort((a, b) => b.followerCount - a.followerCount || b.totalDL - a.totalDL)
-                .slice(0, 5);
-            const medals = ['🥇', '🥈', '🥉', '4', '5'];
-            el.innerHTML = ranked.length ? ranked.map((u, i) => `
-                <button type="button" onclick="openCreatorProfile('${escapeHTML(u.email).replace(/'/g, "\\'")}')" class="w-full flex items-center justify-between gap-3 rounded-xl border border-indigo-400/15 bg-[#0b0c18]/70 hover:border-amber-400/50 px-3 py-2.5 text-left">
-                    <span class="flex items-center gap-2 min-w-0"><span>${medals[i]}</span><span class="truncate text-xs font-bold text-white">${escapeHTML(u.name || 'สมาชิก')}</span>${getRankBadgeHTML(u.email, true)}</span>
-                    <span class="text-xs font-extrabold text-amber-300 shrink-0">${u.followerCount.toLocaleString()} ผู้ติดตาม</span>
-                </button>`).join('') : '<div class="text-xs text-slate-400 text-center py-6">ยังไม่มีข้อมูลผู้ติดตาม</div>';
         }
 
         // ----- Public Creator Profile -----
@@ -558,7 +449,7 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
                         <section class="space-y-2"><div class="flex items-center justify-between"><h5 class="text-xs font-bold text-amber-300">${escapeHTML(category)}</h5><span class="text-[10px] text-slate-500">${items.length} รายการ</span></div>
                         <div class="grid sm:grid-cols-2 gap-3">${items.map(a => `
                             <button type="button" onclick="closeModal('modal-creator-profile'); openDetailModal('${escapeHTML(a.id)}')" class="text-left bg-[#0b0c18] border border-indigo-500/20 hover:border-amber-400/50 rounded-xl p-3 flex items-center gap-3 transition">
-                                <img src="${escapeHTML(a.coverImage || placeholderCover(a.category))}" alt="" class="w-16 h-12 rounded-lg object-cover shrink-0"><span class="min-w-0"><span class="block text-xs font-bold text-white truncate">${escapeHTML(a.title)}</span><span class="block text-[10px] text-sky-400">${Number(a.downloads || 0).toLocaleString()} โหลด • ★ ${getAvgRating(a).toFixed(1)}</span></span>
+                                <img src="${escapeHTML(a.coverImage || placeholderCover(a.category))}" alt="" class="w-16 h-12 rounded-lg object-cover shrink-0"><span class="min-w-0"><span class="block text-xs font-bold text-white truncate">${escapeHTML(a.title)}</span><span class="block text-[10px] text-sky-400">${Number(a.downloads || 0).toLocaleString()} โหลด</span></span>
                             </button>`).join('')}</div></section>`).join('') : '<div class="text-xs text-slate-400 py-5 text-center">ยังไม่มีผลงาน</div>'}
                 </div>`;
             openModal('modal-creator-profile');
@@ -595,11 +486,9 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
             const avatarFile = document.getElementById('creator-edit-avatar')?.files?.[0];
             if (avatarFile) {
                 if (avatarFile.size > 1024 * 1024 || !['image/png','image/jpeg','image/webp'].includes(avatarFile.type)) { showToast('รูปโปรไฟล์ต้องเป็น PNG/JPG/WebP และไม่เกิน 1 MB', 'warning'); return; }
-                (async () => {
-                    const data = await compressImage(avatarFile, 512, 0.82);
-                    u.avatarUrl = await uploadImageDataUrl(data, `profiles/${encodeURIComponent(u.email)}`, 'avatar');
-                    finishCreatorProfileSave(u);
-                })().catch(err => { console.error(err); showToast('อัปโหลดรูปโปรไฟล์ไม่สำเร็จ', 'error'); });
+                const reader = new FileReader();
+                reader.onload = () => { u.avatarUrl = String(reader.result || ''); finishCreatorProfileSave(u); };
+                reader.readAsDataURL(avatarFile);
                 return;
             }
             finishCreatorProfileSave(u);
@@ -651,7 +540,8 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
             }).format(new Date());
         }
         function isAuthorizedAdmin() {
-            return !!(state.currentUser && state.currentUser.email.toLowerCase() === ADMIN_EMAIL);
+            return !!(state.currentUser && String(state.currentUser.email || '').trim().toLowerCase() === ADMIN_EMAIL.toLowerCase()
+                && state.currentUser.provider === 'google');
         }
         function isModeratorOrAdmin() {
             if (!state.currentUser) return false;
@@ -771,29 +661,6 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
                 .map(t => t.startsWith('#') ? t : '#' + t)
                 .slice(0, 8);
         }
-        // ----- Firebase Storage media helpers -----
-        async function uploadImageDataUrl(dataUrl, folder, fileName) {
-            if (!dataUrl || !String(dataUrl).startsWith('data:image/')) return dataUrl || '';
-            if (!addonHubStorage) throw new Error('Firebase Storage ยังไม่พร้อมใช้งาน');
-            const response = await fetch(dataUrl);
-            const blob = await response.blob();
-            const safeName = String(fileName || 'image').replace(/[^a-zA-Z0-9._-]/g, '_');
-            const path = `addonhub-media/${folder}/${Date.now()}_${safeName}.jpg`;
-            const ref = addonHubStorage.ref().child(path);
-            await ref.put(blob, { contentType: blob.type || 'image/jpeg', cacheControl: 'public,max-age=31536000' });
-            return await ref.getDownloadURL();
-        }
-        async function uploadAddonMedia(addon) {
-            if (!addonHubStorage) throw new Error('ยังไม่ได้เชื่อมต่อ Firebase Storage');
-            if (addon.coverImage?.startsWith('data:image/')) {
-                addon.coverImage = await uploadImageDataUrl(addon.coverImage, `addons/${addon.id}`, 'cover');
-            }
-            const gallery = [];
-            for (let i = 0; i < (addon.gallery || []).length; i++) {
-                gallery.push(await uploadImageDataUrl(addon.gallery[i], `addons/${addon.id}/gallery`, `image_${i + 1}`));
-            }
-            addon.gallery = gallery;
-        }
         function compressImage(file, maxW = 1000, quality = 0.75) {
             return new Promise((resolve) => {
                 const reader = new FileReader();
@@ -858,11 +725,14 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
         }
         function getAccountRole(email) {
             const u = getUserByEmail(email);
-            const isAdmin = !!u && (String(u.email || '').toLowerCase() === ADMIN_EMAIL.toLowerCase()
-                || u.role === 'admin' || u.rank === 'admin');
+            const isAdmin = String(email || '').trim().toLowerCase() === ADMIN_EMAIL.toLowerCase();
             if (isAdmin) return {
                 key: 'admin', label: 'Admin', th: 'แอดมิน', icon: '👑',
                 cls: 'bg-amber-400/20 text-amber-300 border-amber-400/45'
+            };
+            if (u && (String(u.rank || '').toLowerCase() === 'vip' || String(u.role || '').toLowerCase() === 'vip')) return {
+                key: 'vip', label: 'VIP', th: 'VIP', icon: '💎',
+                cls: 'bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-400/45'
             };
             const { addonCount } = getUserStats(email);
             if (addonCount > 0) return {
@@ -1127,89 +997,67 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
             setActiveNavButton(`nav-${page}`);
 
             if (page === 'explore') { renderSubCategoryPills(); renderExploreGrid(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
-            if (page === 'team') { renderCommunityAnnouncements(); renderTopCreators(); renderRecentlyViewed(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+            if (page === 'team') { renderCommunityAnnouncements(); renderRecentlyViewed(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
             if (page === 'dashboard') { switchUserTab('my_addons'); window.scrollTo({ top: 0, behavior: 'smooth' }); }
             if (page === 'admin') { switchAdminTab('overview'); window.scrollTo({ top: 0, behavior: 'smooth' }); }
             refreshIcons();
         }
 
         // ----- Auth Handlers -----
-        function setAuthMode(mode) {
-            ['login', 'register', 'forgot'].forEach(m => {
-                const form = document.getElementById(`form-${m}`);
-                if (form) form.classList.toggle('hidden', m !== mode);
-                const t = document.getElementById(`auth-tab-${m}`);
-                if (t) t.className = m === mode
-                    ? 'py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white transition'
-                    : 'py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-white transition';
-            });
-        }
-        function completeLogin(userObj) {
-            if (userObj.banned) { showToast('บัญชีนี้ถูกระงับการใช้งานโดยแอดมิน', 'error'); return; }
-            userObj.loginCount = (userObj.loginCount || 0) + 1;
-            if (!userObj.rank) userObj.rank = userObj.email === ADMIN_EMAIL ? 'admin' : 'member';
+        function setAuthMode(mode) { /* Google-only sign-in: legacy forms disabled */ }
+        function completeLogin(userObj, restored = false) {
+            if (!userObj || userObj.banned) { showToast('บัญชีนี้ถูกระงับการใช้งานโดยแอดมิน', 'error'); return; }
+            if (!restored) {
+                userObj.loginCount = (userObj.loginCount || 0) + 1;
+                if (!Array.isArray(state.loginLogs)) state.loginLogs = [];
+                state.loginLogs.unshift({ id: 'll' + Date.now(), time: nowStr(), email: userObj.email, name: userObj.name, provider: 'google', rank: userObj.rank || 'member', status: 'สำเร็จ' });
+                state.loginLogs = state.loginLogs.slice(0, 200);
+            }
             state.currentUser = userObj;
-            if (!Array.isArray(state.loginLogs)) state.loginLogs = [];
-            state.loginLogs.unshift({
-                id: 'll' + Date.now() + Math.floor(Math.random() * 1000),
-                time: nowStr(),
-                email: userObj.email,
-                name: userObj.name,
-                provider: userObj.provider || 'email',
-                rank: userObj.rank,
-                status: 'สำเร็จ'
-            });
-            if (state.loginLogs.length > 200) state.loginLogs = state.loginLogs.slice(0, 200);
-            writeState(state);
-            addLog(`เข้าสู่ระบบสำเร็จ (${userObj.provider || 'email'})`);
-            applyBranding();
-            showToast(`ยินดีต้อนรับ ${userObj.name}!`, 'success');
+            const loginEmail = String(userObj.email || '').trim().toLowerCase();
+            userObj.email = loginEmail;
+            if (loginEmail === ADMIN_EMAIL.toLowerCase()) {
+                userObj.role = 'admin';
+                userObj.rank = 'admin';
+            } else if (!userObj.rank) {
+                userObj.rank = 'member';
+            }
+            writeState(state); applyBranding();
+            if (!restored) showToast(`ยินดีต้อนรับ ${userObj.name}!`, 'success');
             navigate(isAuthorizedAdmin() ? 'admin' : 'explore');
         }
-        function handleStandardLogin(e) {
-            if (e) e.preventDefault();
-            showToast('เว็บไซต์นี้รองรับการเข้าสู่ระบบด้วย Google เท่านั้น', 'info');
-            signInWithGoogle();
-        }
-        function handleRegister(e) {
-            if (e) e.preventDefault();
-            showToast('ไม่ต้องสมัครสมาชิกแยก กดเข้าสู่ระบบด้วย Google ได้เลย', 'info');
-            signInWithGoogle();
-        }
-        function handleForgotPassword(e) {
-            if (e) e.preventDefault();
-            showToast('ไม่ต้องใช้รหัสผ่านเว็บไซต์ กรุณาเข้าสู่ระบบด้วย Google', 'info');
-            signInWithGoogle();
-        }
-        async function signInWithGoogle() {
-            if (!addonHubAuth) {
-                if (!initAddonHubFirebase() || !addonHubAuth) {
-                    showToast('ยังเชื่อมต่อ Firebase Authentication ไม่ได้ กรุณาตรวจสอบ Firebase Config', 'error');
-                    return;
-                }
-            }
+        async function loginWithGoogle() {
             try {
+                if (!window.firebase || !firebase.auth || !firebase.apps.length) throw new Error('Firebase Authentication ยังไม่ได้เชื่อมต่อ กรุณาตรวจสอบการตั้งค่า Firebase');
+                const auth = firebase.auth();
+                await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
                 const provider = new firebase.auth.GoogleAuthProvider();
                 provider.setCustomParameters({ prompt: 'select_account' });
-                await addonHubAuth.signInWithPopup(provider);
-            } catch (err) {
-                console.error('[AddonHub Google Login]', err);
-                const messages = {
-                    'auth/popup-closed-by-user': 'คุณปิดหน้าต่างเข้าสู่ระบบก่อนดำเนินการเสร็จ',
-                    'auth/popup-blocked': 'เบราว์เซอร์บล็อกหน้าต่าง Google กรุณาอนุญาต Popup',
-                    'auth/unauthorized-domain': 'โดเมนเว็บไซต์นี้ยังไม่ได้เพิ่มใน Firebase Authorized domains',
-                    'auth/operation-not-allowed': 'กรุณาเปิดใช้งาน Google Provider ใน Firebase Authentication'
-                };
-                showToast(messages[err.code] || `เข้าสู่ระบบ Google ไม่สำเร็จ: ${err.message || err.code}`, 'error');
-            }
+                const result = await auth.signInWithPopup(provider);
+                const fbUser = result.user;
+                const email = String(fbUser.email || '').toLowerCase();
+                if (!email) throw new Error('ไม่สามารถอ่านอีเมลจากบัญชี Google ได้');
+                let u = state.users.find(x => String(x.email || '').toLowerCase() === email);
+                if (!u) { u = { email, name: fbUser.displayName || email.split('@')[0], avatarUrl: fbUser.photoURL || '', role: email === ADMIN_EMAIL ? 'admin' : 'user', rank: email === ADMIN_EMAIL ? 'admin' : 'member', provider: 'google', joinedAt: nowStr().slice(0,10), loginCount: 0, banned: false, favorites: [], firebaseUid: fbUser.uid }; state.users.push(u); }
+                else { u.provider = 'google'; u.firebaseUid = fbUser.uid; if (email === ADMIN_EMAIL) { u.role = 'admin'; u.rank = 'admin'; } if (!u.avatarUrl && fbUser.photoURL) u.avatarUrl = fbUser.photoURL; }
+                completeLogin(u);
+            } catch (err) { console.error('Google sign-in failed:', err); showToast(err.message || 'เข้าสู่ระบบ Google ไม่สำเร็จ', 'error'); }
         }
-        function openGoogleLoginModal() { signInWithGoogle(); }
-        function handleGoogleLogin(e) { if (e) e.preventDefault(); signInWithGoogle(); }
-        async function logout() {
+        function restoreGoogleSession() {
+            if (!window.firebase?.auth || !firebase.apps.length) return;
+            firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(console.warn);
+            firebase.auth().onAuthStateChanged(fbUser => {
+                if (!fbUser) { if (state.currentUser?.provider === 'google') { state.currentUser = null; writeState(state); applyBranding(); navigate('explore'); } return; }
+                const email = String(fbUser.email || '').toLowerCase(); if (!email) return;
+                let u = state.users.find(x => String(x.email || '').toLowerCase() === email);
+                if (!u) { u = { email, name: fbUser.displayName || email.split('@')[0], avatarUrl: fbUser.photoURL || '', role: email === ADMIN_EMAIL.toLowerCase() ? 'admin' : 'user', rank: email === ADMIN_EMAIL.toLowerCase() ? 'admin' : 'member', provider: 'google', joinedAt: nowStr().slice(0,10), loginCount: 0, banned: false, favorites: [], firebaseUid: fbUser.uid }; state.users.push(u); }
+                if (email === ADMIN_EMAIL.toLowerCase()) { u.role = 'admin'; u.rank = 'admin'; }
+                if (!state.currentUser || String(state.currentUser.email || '').toLowerCase() !== email) completeLogin(u, true);
+            });
+        }
+        function logout() {
+            if (window.firebase?.auth && firebase.apps.length) firebase.auth().signOut().catch(console.warn);
             addLog('ออกจากระบบ');
-            if (addonHubAuth && addonHubAuth.currentUser) {
-                try { await addonHubAuth.signOut(); } catch (err) { console.warn('Firebase signOut failed', err); }
-            }
             state.currentUser = null;
             writeState(state);
             applyBranding();
@@ -1274,7 +1122,6 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
             if (!document.getElementById('page-dashboard').classList.contains('hidden')) renderUserDashboard();
         }
         function buildAddonCard(a) {
-            const avg = getAvgRating(a);
             const isFav = state.currentUser && (state.currentUser.favorites || []).includes(a.id);
             const cover = a.coverImage || placeholderCover(a.category);
             const favTitle = state.currentUser ? (isFav ? 'นำออกจากที่บันทึกไว้' : 'บันทึกที่ชอบ') : 'กรุณาเข้าสู่ระบบก่อนบันทึก';
@@ -1311,7 +1158,7 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
                         </div>
                         <div class="flex items-center justify-between pt-2 border-t border-indigo-500/15 text-xs text-slate-300">
                             <span class="flex items-center gap-1"><i data-lucide="download" class="w-3.5 h-3.5 text-sky-400"></i> ${a.downloads.toLocaleString()}</span>
-                            <span class="flex items-center gap-1"><i data-lucide="star" class="w-3.5 h-3.5 text-amber-400 fill-amber-400"></i> ${avg.toFixed(1)} (${a.reviews.length})</span>
+
                         </div>
                     </div>
                 </div>`;
@@ -1338,7 +1185,6 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
             });
 
             if (sort === 'downloads') list.sort((a, b) => b.downloads - a.downloads);
-            else if (sort === 'rating') list.sort((a, b) => getAvgRating(b) - getAvgRating(a));
             else list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
             const grid = document.getElementById('explore-grid');
@@ -1354,7 +1200,6 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
             if (!a) return;
             addRecentlyViewed(id);
             selectedReviewStars = 0;
-            const avg = getAvgRating(a);
             const isFav = state.currentUser && (state.currentUser.favorites || []).includes(a.id);
             const cover = a.coverImage || placeholderCover(a.category);
             const canDeleteRev = isModeratorOrAdmin();
@@ -1373,6 +1218,7 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
                                 <span class="px-2 py-0.5 rounded-md bg-indigo-500/20 text-indigo-200 border border-indigo-400/30 text-[11px]">${escapeHTML(a.category)}</span>
                                 <span class="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[11px]">${escapeHTML(a.version)}</span>
                                 ${a.platform ? `<span class="px-2 py-0.5 rounded-md bg-sky-500/15 text-sky-300 border border-sky-400/30 text-[11px]">${escapeHTML(a.platform)}</span>` : ''}
+                                ${a.vipRequired ? `<span class="px-2 py-0.5 rounded-md bg-fuchsia-500/15 text-fuchsia-300 border border-fuchsia-400/30 text-[11px]">💎 ดาวน์โหลดเฉพาะ VIP</span>` : ''}
                             </div>
                             <h2 class="text-xl font-bold text-white">${escapeHTML(a.title)}</h2>
                             <div class="flex flex-wrap items-center gap-2 text-xs text-slate-300">
@@ -1380,7 +1226,7 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
                                 ${getRankBadgeHTML(a.authorEmail)}
                                 ${getAutoTierBadgeHTML(a.authorEmail)}
                             </div>
-                            <div class="text-xs text-slate-400">อัปเดต ${escapeHTML(a.createdAt)} • <span class="text-sky-400 font-semibold">${a.downloads.toLocaleString()} ดาวน์โหลด</span> • <span class="text-amber-400 font-semibold">★ ${avg.toFixed(1)} (${a.reviews.length} รีวิว)</span></div>
+                            <div class="text-xs text-slate-400">อัปเดต ${escapeHTML(a.createdAt)} • <span class="text-sky-400 font-semibold">${a.downloads.toLocaleString()} ดาวน์โหลด</span></div>
                             ${(a.tags && a.tags.length > 0) ? `
                                 <div class="flex flex-wrap gap-1.5 pt-1">
                                     ${a.tags.map(t => `<button type="button" onclick="filterByTag('${escapeHTML(t).replace(/'/g, "\\'")}')" class="px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-300 text-[11px] hover:bg-sky-500/25 transition">${escapeHTML(t)}</button>`).join('')}
@@ -1426,53 +1272,13 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
                             <p class="text-xs text-slate-200 whitespace-pre-line leading-relaxed">${escapeHTML(a.changelog)}</p>
                         </div>` : ''}
 
-                    <!-- Interactive 1-5 Star Review Section -->
-                    <div class="bg-[#0b0c18] border border-indigo-500/20 rounded-xl p-4 space-y-3">
-                        <h4 class="text-sm font-bold text-white flex items-center gap-2"><i data-lucide="star" class="w-4 h-4 text-amber-400"></i> รีวิวและให้คะแนน (${a.reviews.length})</h4>
-                        <form onsubmit="submitReview(event, '${escapeHTML(a.id)}')" class="space-y-3 border-b border-indigo-500/20 pb-4">
-                            <div class="flex flex-wrap items-center gap-3">
-                                <div class="flex items-center gap-1" id="star-selector">
-                                    ${[1,2,3,4,5].map(n => `<button type="button" onclick="selectReviewStar(${n})" class="star-btn p-1 text-slate-600 hover:text-amber-400 transition" data-star="${n}"><i data-lucide="star" class="w-6 h-6"></i></button>`).join('')}
-                                </div>
-                                <span id="star-label" class="text-xs text-slate-400">กรุณาเลือกคะแนนดาว</span>
-                            </div>
-                            <textarea id="rev-comment" rows="2" required placeholder="เขียนความคิดเห็นเกี่ยวกับผลงานนี้..." class="w-full bg-[#13152a] border border-indigo-500/25 rounded-xl px-3.5 py-2 text-xs text-white outline-none focus:border-amber-400"></textarea>
-                            <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold">ส่งรีวิว</button>
-                        </form>
-                        <div class="space-y-2 max-h-60 overflow-y-auto pr-1">
-                            ${a.reviews.length === 0 ? '<div class="text-xs text-slate-500">ยังไม่มีรีวิว เป็นคนแรกที่รีวิวผลงานนี้เลย!</div>' : a.reviews.map((r, idx) => `
-                                <div class="bg-[#13152a] border border-indigo-500/20 rounded-lg p-3 space-y-1.5">
-                                    <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-                                        <div class="flex flex-wrap items-center gap-1.5">
-                                            <span class="font-semibold text-white">${escapeHTML(r.userName)}</span>
-                                            ${getRankBadgeHTML(r.userEmail, true)}
-                                            ${getAutoTierBadgeHTML(r.userEmail)}
-                                        </div>
-                                        <div class="flex items-center gap-2">
-                                            <span class="text-amber-400 font-semibold">${'★'.repeat(r.stars)}${'☆'.repeat(5 - r.stars)}</span>
-                                            ${(canDeleteRev || (state.currentUser && r.userEmail === state.currentUser.email)) ? `<button onclick="deleteReview('${escapeHTML(a.id)}', ${idx})" class="text-[10px] text-rose-400 hover:underline">ลบรีวิว</button>` : ''}
-                                        </div>
-                                    </div>
-                                    <p class="text-xs text-slate-300">${escapeHTML(r.comment)}</p>
-                                    <div class="text-[10px] text-slate-500">${escapeHTML(r.createdAt)}</div>
-                                    ${r.reply ? `
-                                        <div class="mt-2 ml-4 pl-3 border-l-2 border-amber-400/50 bg-[#0b0c18]/70 rounded-r-lg p-2.5 space-y-1">
-                                            <div class="text-[10px] font-bold text-amber-300">ตอบกลับโดยผู้สร้าง (${escapeHTML(r.replyAuthor || a.authorName)}) • ${escapeHTML(r.replyAt || '')}</div>
-                                            <div class="text-xs text-slate-200">${escapeHTML(r.reply)}</div>
-                                        </div>` : (isAuthor || canDeleteRev ? `
-                                        <form onsubmit="submitReviewReply(event, '${escapeHTML(a.id)}', ${idx})" class="mt-2 flex gap-2">
-                                            <input id="reply-input-${idx}" type="text" required placeholder="ตอบกลับรีวิวนี้..." class="flex-1 bg-[#0b0c18] border border-indigo-500/25 rounded-lg px-2.5 py-1 text-[11px] text-white outline-none focus:border-amber-400">
-                                            <button type="submit" class="px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-300 text-[10px] font-semibold">ตอบกลับ</button>
-                                        </form>` : '')}
-                                </div>`).join('')}
-                        </div>
-                    </div>
+                    <!-- Review and rating feature removed -->
 
                     <!-- Report Trigger -->
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-rose-950/25 border border-rose-500/30 rounded-xl p-3.5">
                         <div class="text-xs text-rose-200">พบปัญหา บั๊ก ลิงก์เสีย หรือไฟล์ละเมิดกฎ? แจ้งพร้อมแนบรูปหลักฐานได้ทันที</div>
                         <button onclick="openReportModal('${escapeHTML(a.id)}')" class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0">
-                            <i data-lucide="flag" class="w-3.5 h-3.5"></i> แจ้งปัญหา / ละเมิดกฎ
+                            <i data-lucide="flag" class="w-3.5 h-3.5"></i> แจ้งปัญหา
                         </button>
                     </div>
                 </div>`;
@@ -1564,6 +1370,13 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
             }
             const a = state.addons.find(x => x.id === id);
             if (!a) return;
+            const currentAccount = getUserByEmail(state.currentUser.email) || state.currentUser;
+            const hasVIP = (String(currentAccount.rank || '').toLowerCase() === 'vip' || String(currentAccount.role || '').toLowerCase() === 'vip');
+            const isAdminAccount = isAuthorizedAdmin();
+            if (a.vipRequired && !hasVIP && !isAdminAccount) {
+                showToast('ผลงานนี้กำหนดให้ดาวน์โหลดได้เฉพาะสมาชิกยศ VIP เท่านั้น', 'warning');
+                return;
+            }
             a.downloads += 1;
             writeState(state);
             addLog(`ดาวน์โหลด "${a.title}"`);
@@ -1590,15 +1403,7 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
         async function handleReportImagesSelect(e) {
             const files = Array.from(e.target.files || []).slice(0, 4);
             tempReportImages = [];
-            try {
-                for (let i = 0; i < files.length; i++) {
-                    const data = await compressImage(files[i], 760, 0.7);
-                    tempReportImages.push(await uploadImageDataUrl(data, `reports/${state.currentUser?.email || 'guest'}`, `evidence_${i + 1}`));
-                }
-            } catch (err) {
-                console.error(err); tempReportImages = [];
-                showToast('อัปโหลดรูปหลักฐานไป Firebase Storage ไม่สำเร็จ', 'error'); return;
-            }
+            for (const f of files) tempReportImages.push(await compressImage(f, 760, 0.7));
             document.getElementById('rep-images-preview').innerHTML = tempReportImages.map(src =>
                 `<img src="${escapeHTML(src)}" onclick="openLightbox('${escapeHTML(src)}')" class="w-16 h-16 object-cover rounded-lg border border-indigo-500/25 cursor-zoom-in">`
             ).join('');
@@ -1632,7 +1437,7 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
 
         // ----- User Dashboard (Upload & Edit Addon) -----
         function switchUserTab(tab) {
-            ['my_profile', 'my_addons', 'upload', 'favorites', 'tickets'].forEach(t => {
+            ['my_profile', 'favorites', 'tickets'].forEach(t => {
                 const view = document.getElementById(`user-view-${t}`);
                 const btn = document.getElementById(`utab-${t}`);
                 if (view) view.classList.toggle('hidden', t !== tab);
@@ -1677,8 +1482,39 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
                 `<img src="${escapeHTML(src)}" class="w-16 h-12 object-cover rounded-lg border border-sky-500/40">`
             ).join('');
         }
+        // Upload cover/gallery images to Firebase Storage and store only download URLs in Realtime Database.
+        async function uploadAddonMedia(addon) {
+            if (!window.firebase?.storage || !firebase.apps.length) throw new Error('Firebase Storage ยังไม่ได้เชื่อมต่อ');
+            const storage = firebase.storage();
+            const uploadDataUrl = async (dataUrl, path) => {
+                if (!dataUrl || !String(dataUrl).startsWith('data:')) return dataUrl || '';
+                const response = await fetch(dataUrl);
+                if (!response.ok) throw new Error('อ่านไฟล์รูปภาพไม่สำเร็จ');
+                const blob = await response.blob();
+                const ref = storage.ref().child(path);
+                const snapshot = await ref.put(blob, { contentType: blob.type || 'image/jpeg' });
+                return await snapshot.ref.getDownloadURL();
+            };
+            const base = `addonhub_th/addons/${String(addon.id).replace(/[^a-zA-Z0-9_-]/g, '')}`;
+            if (addon.coverImage && String(addon.coverImage).startsWith('data:')) {
+                addon.coverImage = await uploadDataUrl(addon.coverImage, `${base}/cover`);
+            }
+            if (Array.isArray(addon.gallery)) {
+                const uploaded = [];
+                for (let i = 0; i < addon.gallery.length; i++) {
+                    uploaded.push(await uploadDataUrl(addon.gallery[i], `${base}/gallery-${i + 1}`));
+                }
+                addon.gallery = uploaded;
+            }
+            return addon;
+        }
+
+        // Retention policy: deleting a published work keeps its Storage files as history/backup.
+        async function deleteAddonCloudFiles(_addonId) { return true; }
+
         async function handleUploadAddon(e) {
             e.preventDefault();
+            if (!isAuthorizedAdmin()) { showToast('เฉพาะแอดมินเท่านั้นที่สามารถลงงานใหม่ได้', 'error'); return; }
             showLoader('กำลังเผยแพร่ผลงาน...', 350);
             const newAddon = {
                 id: 'a' + Date.now(),
@@ -1719,10 +1555,18 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
             applyBranding();
             switchUserTab('my_addons');
         }
+
+        function openAdminUploadPanel() {
+            if (!isAuthorizedAdmin()) { showToast('เฉพาะแอดมินเท่านั้น', 'error'); return; }
+            const panel = document.getElementById('user-view-upload');
+            const mount = document.getElementById('admin-upload-mount');
+            if (panel && mount && panel.parentElement !== mount) mount.appendChild(panel);
+            if (panel) { panel.classList.remove('hidden'); panel.scrollIntoView({behavior:'smooth', block:'start'}); }
+        }
         function openEditAddonModal(id) {
             const a = state.addons.find(x => x.id === id);
             if (!a) return;
-            if (!state.currentUser || (a.authorEmail !== state.currentUser.email && !isAuthorizedAdmin())) {
+            if (!isAuthorizedAdmin()) {
                 showToast('คุณไม่มีสิทธิ์แก้ไขผลงานนี้', 'error'); return;
             }
             document.getElementById('edit-addon-id').value = a.id;
@@ -1735,10 +1579,15 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
             document.getElementById('edit-youtube').value = a.youtubeUrl || '';
             document.getElementById('edit-desc').value = a.description || '';
             document.getElementById('edit-changelog').value = a.changelog || '';
+            const vipSetting = document.getElementById('edit-vip-required');
+            const vipSettingWrap = document.getElementById('edit-vip-required-wrap');
+            if (vipSetting) vipSetting.checked = !!a.vipRequired;
+            if (vipSettingWrap) vipSettingWrap.classList.toggle('hidden', !isAuthorizedAdmin());
             openModal('modal-edit-addon');
         }
         function handleSaveEditAddon(e) {
             e.preventDefault();
+            if (!isAuthorizedAdmin()) { showToast('เฉพาะแอดมินเท่านั้นที่แก้ไขผลงานได้', 'error'); return; }
             const id = document.getElementById('edit-addon-id').value;
             const a = state.addons.find(x => x.id === id);
             if (!a) return;
@@ -1751,6 +1600,10 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
             a.youtubeUrl = document.getElementById('edit-youtube').value.trim();
             a.description = document.getElementById('edit-desc').value.trim();
             a.changelog = document.getElementById('edit-changelog').value.trim();
+            if (isAuthorizedAdmin()) {
+                const vipSetting = document.getElementById('edit-vip-required');
+                if (vipSetting) a.vipRequired = !!vipSetting.checked;
+            }
             a.createdAt = nowStr();
             writeState(state);
             addLog(`แก้ไขผลงาน "${a.title}"`);
@@ -1761,6 +1614,7 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
             renderExploreGrid();
         }
         async function deleteAddon(id) {
+            if (!isAuthorizedAdmin()) { showToast('เฉพาะแอดมินเท่านั้นที่ลบผลงานได้', 'error'); return; }
             const a = state.addons.find(x => x.id === id);
             if (!a) return;
             try {
@@ -1772,9 +1626,9 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
             }
             state.addons = state.addons.filter(x => x.id !== id);
             addLog(`ลบผลงาน "${a.title}"`);
-            addLog(`ลบไฟล์ Firebase Storage ของผลงาน "${a.title}" แล้ว (เก็บประวัติการลบไว้)`);
+            addLog(`ลบรายการผลงาน "${a.title}" ออกจากหน้าเว็บแล้ว (เก็บไฟล์ใน Firebase Storage ไว้)`);
             writeState(state);
-            showToast('ลบผลงานและไฟล์ที่เกี่ยวข้องแล้ว โดยเก็บประวัติการลบไว้', 'info');
+            showToast('ลบผลงานออกจากหน้าเว็บแล้ว โดยเก็บไฟล์เดิมใน Firebase Storage ไว้', 'info');
             if (!document.getElementById('page-dashboard').classList.contains('hidden')) renderUserDashboard();
             if (!document.getElementById('page-admin').classList.contains('hidden')) renderAdminDashboard();
         }
@@ -1795,10 +1649,7 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
 
             document.getElementById('user-kpi-grid').innerHTML = [
                 ['ยอดดาวน์โหลดรวม', totalDL.toLocaleString(), 'sky'],
-                ['ผลงานที่ลง', myAddons.length, 'indigo'],
-                ['คะแนนรีวิวเฉลี่ย', `★ ${avg}`, 'amber'],
-                ['คอมเมนต์ทั้งหมด', allRevs.length, 'purple'],
-                ['ปัญหาที่แจ้งเข้ามา', myTickets.length, 'rose']
+                ['แจ้งปัญหา', myTickets.length, 'rose']
             ].map(([lbl, val, col]) => `
                 <div class="studio-panel rounded-xl p-3.5">
                     <div class="text-[11px] text-indigo-200/70">${lbl}</div>
@@ -1840,20 +1691,8 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
                 }
             `;
 
-            document.getElementById('user-view-my_addons').innerHTML = myAddons.length === 0
-                ? '<div class="studio-panel rounded-2xl p-10 text-center text-indigo-200/60 text-sm">คุณยังไม่มีผลงาน กดแท็บ "+ ลงงานใหม่" เพื่อเผยแพร่ได้เลย</div>'
-                : myAddons.map(a => `
-                    <div class="studio-panel rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div>
-                            <div class="font-bold text-white text-sm">${escapeHTML(a.title)}</div>
-                            <div class="text-xs text-indigo-200/70 mt-0.5">${escapeHTML(a.category)} • ${escapeHTML(a.version)} • ดาวน์โหลด ${a.downloads.toLocaleString()} • ★ ${getAvgRating(a).toFixed(1)}</div>
-                        </div>
-                        <div class="flex flex-wrap gap-2">
-                            <button onclick="openDetailModal('${escapeHTML(a.id)}')" class="px-3 py-1.5 rounded-lg bg-[#0b0c18] border border-indigo-500/25 text-xs text-slate-200 hover:text-white">ดูหน้างาน</button>
-                            <button onclick="openEditAddonModal('${escapeHTML(a.id)}')" class="px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-400/35 text-xs text-amber-300 hover:bg-amber-500/25">แก้ไข</button>
-                            <button onclick="deleteAddon('${escapeHTML(a.id)}')" class="px-3 py-1.5 rounded-lg bg-rose-500/15 border border-rose-500/30 text-xs text-rose-300">ลบ</button>
-                        </div>
-                    </div>`).join('');
+            const myAddonsPanel = document.getElementById('user-view-my_addons');
+            if (myAddonsPanel) myAddonsPanel.innerHTML = '';
 
             const favAddons = state.addons.filter(a => (u.favorites || []).includes(a.id));
             document.getElementById('user-view-favorites').innerHTML = favAddons.length === 0
@@ -1977,8 +1816,10 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
             const file = document.getElementById('announcement-image')?.files?.[0];
             if (file) {
                 if (file.size > 3 * 1024 * 1024) { showToast('รูปภาพต้องมีขนาดไม่เกิน 3 MB', 'warning'); return; }
-                const imageData = await compressImage(file, 1200, 0.78);
-                image = await uploadImageDataUrl(imageData, `announcements/${id}`, 'announcement');
+                image = await new Promise((resolve, reject) => {
+                    const reader = new FileReader(); reader.onload = () => resolve(reader.result);
+                    reader.onerror = reject; reader.readAsDataURL(file);
+                });
             }
             if (!Array.isArray(state.announcements)) state.announcements = [];
             const item = { id, title, body, image,
@@ -2083,10 +1924,9 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
 
         // ----- Admin Dashboard -----
         function switchAdminTab(tab) {
-            ['overview', 'addons', 'users', 'reviews', 'reports', 'announcements', 'cms', 'logs', 'firebase'].forEach(t => {
-                document.getElementById(`admin-view-${t}`).classList.toggle('hidden', t !== tab);
-                const btn = document.getElementById(`atab-${t}`);
-                btn.className = t === tab
+            ['overview', 'addons', 'users', 'reports', 'announcements', 'cms', 'logs', 'firebase'].forEach(t => {
+                const view = document.getElementById(`admin-view-${t}`); if (view) view.classList.toggle('hidden', t !== tab);
+                const btn = document.getElementById(`atab-${t}`); if (btn) btn.className = t === tab
                     ? 'atab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-400 text-slate-950 transition'
                     : 'atab-btn px-3 py-1.5 rounded-lg text-xs font-medium text-indigo-200/70 hover:text-white transition';
             });
@@ -2200,7 +2040,7 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
         async function handleHeroBgUpload(e) {
             const f = e.target.files?.[0];
             if (!f) return;
-            state.settings.heroBgDataUrl = await uploadImageDataUrl(await compressImage(f, 1280, 0.78), 'cms/hero', 'heroBgDataUrl');
+            state.settings.heroBgDataUrl = await compressImage(f, 1280, 0.78);
             if (!writeState(state)) return;
             applyBranding();
             renderAdminDashboard();
@@ -2221,7 +2061,7 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
             if (!file.type.startsWith('image/')) { showToast('กรุณาเลือกไฟล์รูปภาพ', 'warning'); e.target.value = ''; return; }
             if (file.size > 5 * 1024 * 1024) { showToast('รูปไอคอนต้องมีขนาดไม่เกิน 5 MB', 'warning'); e.target.value = ''; return; }
             try {
-                state.settings.loadingIconDataUrl = await uploadImageDataUrl(await compressImage(file, 256, 0.86), 'cms/loading-icon', 'loadingIconDataUrl');
+                state.settings.loadingIconDataUrl = await compressImage(file, 256, 0.86);
                 if (!writeState(state)) return;
                 document.getElementById('cms-loading-icon-preview').innerHTML = `<img src="${escapeHTML(state.settings.loadingIconDataUrl)}" class="w-full h-full object-contain p-1" alt="Loading icon">`;
                 applyLoadingBranding(); addLog('เปลี่ยนไอคอนหน้า Loading');
@@ -2249,7 +2089,7 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
         async function handleLogoUpload(e) {
             const f = e.target.files?.[0];
             if (!f) return;
-            state.settings.logoDataUrl = await uploadImageDataUrl(await compressImage(f, 256, 0.85), 'cms/logo', 'logoDataUrl');
+            state.settings.logoDataUrl = await compressImage(f, 256, 0.85);
             if (!writeState(state)) return;
             applyBranding();
             renderAdminDashboard();
@@ -2473,7 +2313,8 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
                             ${isRootAdmin
                                 ? getRankBadgeHTML(u.email)
                                 : `<select onchange="updateUserRank('${escapeHTML(u.email).replace(/'/g, "\\'")}', this.value)" class="bg-[#0b0c18] border border-indigo-500/30 rounded-lg px-2 py-1 text-xs text-white outline-none focus:border-amber-400">
-                                    <option value="member" ${u.rank === 'member' ? 'selected' : ''}>สมาชิกทั่วไป (Member)</option>
+                                    <option value="member" ${u.rank === 'member' ? 'selected' : ''}>สมาชิกทั่วไป</option>
+                                    <option value="vip" ${u.rank === 'vip' ? 'selected' : ''}>💎 VIP (ดาวน์โหลดผลงานที่กำหนด)</option>
                                     <option value="verified" ${u.rank === 'verified' ? 'selected' : ''}>✔ นักสร้างยืนยันตัวตน (Verified)</option>
                                     <option value="mod" ${u.rank === 'mod' ? 'selected' : ''}>🛡 ทีมงานตรวจสอบ (Moderator)</option>
                                 </select>`
@@ -2493,8 +2334,9 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
                     </tr>`;
             }).join('');
 
-            document.getElementById('admin-reviews-feed').innerHTML = allRevs.length === 0
-                ? '<div class="text-sm text-slate-500 text-center py-6">ยังไม่มีรีวิวในระบบ</div>'
+            const reviewsFeed = document.getElementById('admin-reviews-feed');
+            if (reviewsFeed) reviewsFeed.innerHTML = allRevs.length === 0
+                ? '<div class="text-sm text-slate-500 text-center py-6">ยังไม่มีข้อมูล</div>'
                 : allRevs.map(r => `
                     <div class="bg-[#0b0c18] border border-indigo-500/20 rounded-xl p-3.5 space-y-1">
                         <div class="flex items-center justify-between text-xs">
@@ -2588,13 +2430,15 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
         // ----- Boot -----
         window.onload = function () {
             applySavedTheme();
+            state.currentUser = null; // ตรวจสอบ Firebase Google session ก่อนเปิดสิทธิ์บัญชีทุกครั้ง
+            const rememberedEmail = localStorage.getItem(REMEMBERED_EMAIL_KEY);
+            if (rememberedEmail && document.getElementById('login-email')) { document.getElementById('login-email').value = rememberedEmail; const rememberBox = document.getElementById('remember-login-email'); if (rememberBox) rememberBox.checked = true; }
             applyBranding();
             applyLoadingBranding();
             setAuthMode('login');
             setMainCategory('all');
             renderSubCategoryPills();
             renderExploreGrid();
-            renderTopCreators();
             renderRecentlyViewed();
             // เปิดหน้าตาม URL ปัจจุบัน ทำให้รีเฟรชแล้วไม่เด้งกลับหน้า Explore
             const initialPage = getPageFromUrl();
@@ -2615,7 +2459,7 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
             // Close modals on Escape key
             document.addEventListener('keydown', (e) => {
                 if (e.key === 'Escape') {
-                    ['modal-lightbox', 'modal-report', 'modal-edit-addon', 'modal-detail', 'modal-google-login', 'modal-creator-profile'].forEach(closeModal);
+                    ['modal-lightbox', 'modal-report', 'modal-edit-addon', 'modal-detail', 'modal-creator-profile'].forEach(closeModal);
                     toggleNotifDropdown(false);
                 }
             });
@@ -2632,5 +2476,6 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
 
             showLoader('กำลังเข้าสู่ AddonHub TH...', 400);
             refreshIcons();
-            if (initAddonHubFirebase()) loadFirebaseState();
+            if (initAddonHubFirebase()) { loadFirebaseState(); restoreGoogleSession(); }
+            else if (state.currentUser && state.currentUser.provider !== 'google') { state.currentUser = null; writeState(state); }
         };

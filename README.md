@@ -96,3 +96,50 @@ npx http-server . -p 8080
 หรือเปิดโฟลเดอร์ด้วย VS Code Live Server แล้วเข้า `http://127.0.0.1:5500/` ตามพอร์ตที่แสดง
 
 หมายเหตุ: `teamMatch` ในหน้าโปรไฟล์ผู้สร้างถูกแก้ให้ค้นหาสมาชิกทีมจากอีเมลที่กำหนด หรือชื่อที่ตรงกัน หากไม่พบจะไม่แสดงปุ่ม Discord แทนการทำให้หน้าโปรไฟล์หยุดทำงาน
+
+
+## ฉบับปรับ UI และสิทธิ์ (27 ธ.ค. 2026)
+- ปรับเลย์เอาต์เป็นแดชบอร์ดโทนน้ำเงินเข้ม มีแถบเมนูด้านซ้ายตามภาพอ้างอิง และรองรับหน้าจอมือถือ
+- เมนู/หน้าสำหรับรีวิวและคะแนนถูกนำออกจากส่วนติดต่อผู้ใช้ (ข้อมูลรีวิวเก่าในฐานข้อมูลไม่ได้ถูกลบทิ้ง)
+- การลงงานใหม่และแก้ไขผลงานจำกัดเฉพาะ Admin โดยมีปุ่ม “ลงงานใหม่” ใน Admin > ตรวจสอบ Addon/Mod
+- การดาวน์โหลดที่ตั้งค่า `vipRequired` จะจำกัดเฉพาะบัญชี VIP และ Admin ตามเดิม
+- หน้าเข้าสู่ระบบเหลือ Google Sign-In ผ่าน Firebase Authentication พร้อมตั้ง Persistence เป็น LOCAL เพื่อจำสถานะเข้าสู่ระบบ
+- เปลี่ยนคำเรียกส่วนรายงานเป็น “แจ้งปัญหา”
+
+### ตั้งค่า Google Login ก่อนใช้งานจริง
+1. Firebase Console > Authentication > Sign-in method เปิด Google provider
+2. Authentication > Settings > Authorized domains เพิ่มโดเมนที่ใช้โฮสต์เว็บ
+3. ตรวจสอบ Firebase Web Config ใน `assets/js/firebase-config.js` ให้เป็นโปรเจกต์เดียวกับ Firebase Authentication
+4. เปิดเว็บผ่าน HTTPS หรือ localhost (ไม่เปิดด้วย `file://`)
+
+หมายเหตุ: การจำสถานะล็อกอินจะทำงานได้หลัง Google provider และโดเมนได้รับอนุญาตใน Firebase แล้ว การล็อกอินครั้งแรกต้องยืนยันบัญชี Google ตามหน้าต่างของ Google
+
+
+## ปรับปรุงสิทธิ์ Admin และหน้า Community (27 ธ.ค. 2026)
+- นำกล่อง “นักสร้างยอดนิยม” และ “นักสร้างผู้ติดตามมากที่สุด” ออกจากหน้า Community ตามภาพที่ผู้ใช้ระบุ
+- ลบฟังก์ชันเรนเดอร์ Leaderboard และจุดเรียกที่ไม่จำเป็นออกจาก JavaScript
+- กำหนด Admin ด้วยบัญชี Google ที่มีอีเมลตรงตัว `stu69319011814@lannapoly.ac.th` เท่านั้น
+- ไม่ให้ค่า `role=admin` หรือ `rank=admin` ในข้อมูลบัญชีเพียงอย่างเดียวมีสิทธิ์เปิด Admin Center
+- Admin Center จะเปิดได้เมื่อผ่าน Google Authentication และอีเมลตรงกับบัญชีที่กำหนด
+
+หมายเหตุ: ต้องเปิด Google provider ใน Firebase Authentication และเพิ่มโดเมนเว็บไซต์ใน Authorized domains ก่อนใช้งานจริง การแก้ไขนี้ยังไม่ใช่การทดสอบ Firebase บนโดเมนที่เผยแพร่จริง
+
+
+## เชื่อมต่อ Firebase AddonHub TH (ตั้งค่าไว้ในโปรเจกต์แล้ว)
+- ไฟล์ `assets/js/firebase-config.js` บรรจุ Web Config ของโปรเจกต์ `addonhub-th` ตามค่าที่ผู้ใช้ให้มา
+- โหลด Firebase compat SDK 10.14.1 สำหรับ App, Authentication, Realtime Database และ Storage จาก CDN
+- `assets/js/app.js` เริ่มต้น Firebase โดยอัตโนมัติ ตั้ง Auth Persistence เป็น `LOCAL` และคืน session Google ที่เคยเข้าสู่ระบบ
+- Google Login ใช้บัญชี Google; บัญชี `stu69319011814@lannapoly.ac.th` ได้สิทธิ์ Admin จากอีเมลที่ยืนยันโดย Firebase Auth
+- ภาพหน้าปก/แกลเลอรีจะอัปโหลดไป Firebase Storage (`addonhub_th/addons/...`) แล้วเก็บ URL ใน Realtime Database
+- ตามนโยบายล่าสุด เมื่อลบผลงานออกจากหน้าเว็บ จะเก็บไฟล์ใน Storage ไว้ ไม่ลบไฟล์ต้นฉบับ
+
+### สิ่งที่ต้องเปิดใน Firebase Console ก่อนใช้งานจริง
+1. Authentication → Sign-in method → เปิด Google provider
+2. Authentication → Settings → Authorized domains → เพิ่มโดเมนที่ใช้เผยแพร่เว็บ
+3. Realtime Database → สร้างฐานข้อมูลใน region `asia-southeast1`
+4. Storage → Get started → สร้าง bucket ให้ตรงกับ `storageBucket` ใน config
+5. ตั้ง Realtime Database และ Storage Security Rules ให้เหมาะกับระบบก่อนเปิดใช้งานจริง
+
+**ข้อจำกัดด้านความปลอดภัย:** แอปเวอร์ชันนี้ซิงก์ข้อมูลเว็บไซต์ผ่านโหนดรวม `addonhub_th/sharedState` ซึ่งมีการเขียนข้อมูลร่วมจากผู้ใช้ที่ล็อกอิน จึงยังไม่ควรใช้กฎที่เปิดอ่าน/เขียนสาธารณะ และยังไม่ใช่โครงสร้างที่แยกสิทธิ์ข้อมูลรายผู้ใช้อย่างสมบูรณ์ ควรย้ายการเขียนข้อมูลสำคัญไป Cloud Functions/Backend และตรวจสิทธิ์ Admin ฝั่งเซิร์ฟเวอร์ก่อนเปิดให้ใช้งานวงกว้าง การซ่อนปุ่มหรือเช็กอีเมลใน JavaScript ไม่ใช่การป้องกันการแก้ฐานข้อมูลจากผู้ไม่หวังดี
+
+การเชื่อมต่อจากตัวเว็บจะทำงานได้เมื่อเปิดผ่าน HTTPS หรือ localhost เท่านั้น ไม่รองรับการเปิดไฟล์ด้วย `file://` และการตั้งค่า Firebase Console/Rules ไม่สามารถทำแทนจาก ZIP ได้

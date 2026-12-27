@@ -118,3 +118,37 @@ html {
             color: #0f172a !important;
             border-color: #cbd5e1 !important;
         }
+
+
+/* AddonHub TH — Night dashboard layout inspired by the supplied reference */
+:root { color-scheme: dark; }
+body { background:#0b1225; background-image:radial-gradient(ellipse at 78% 4%,rgba(67,104,190,.18),transparent 38%),linear-gradient(145deg,#0b1225,#101a34 65%,#0a1020); }
+header { position:fixed !important; top:0; left:0; bottom:0; width:188px; height:100vh; z-index:50; background:rgba(13,22,45,.96) !important; border-right:1px solid rgba(110,145,220,.16) !important; border-bottom:0 !important; backdrop-filter:blur(20px); }
+header > div { height:100%; padding:24px 14px !important; display:flex !important; flex-direction:column; align-items:stretch !important; justify-content:flex-start !important; gap:30px !important; }
+header > div > button:first-child { padding:0 8px; }
+header > div > button:first-child #header-logo-wrap { width:34px;height:34px;border-radius:12px; }
+header > div > button:first-child #header-site-subtitle { display:none !important; }
+#app-sidebar-nav { display:flex !important; flex-direction:column; align-items:stretch; gap:7px !important; overflow:visible !important; }
+#app-sidebar-nav .nav-btn { justify-content:flex-start; width:100%; min-height:42px; padding:10px 12px !important; border-radius:12px !important; color:#a8b7d4 !important; }
+#app-sidebar-nav .nav-btn:hover,#app-sidebar-nav .nav-btn.bg-indigo-500\/20 { background:rgba(72,105,180,.2) !important; color:#fff !important; }
+#app-sidebar-nav .nav-btn i { width:17px;height:17px; }
+#app-sidebar-nav .sidebar-label { display:inline !important; font-size:12px; }
+#header-auth-area { margin-top:auto; flex-wrap:wrap; }
+main { margin-left:188px; width:calc(100% - 188px); padding-top:16px; }
+#announcement-bar { margin-left:188px; }
+footer { margin-left:188px; }
+.studio-panel { background:linear-gradient(145deg,rgba(25,39,73,.92),rgba(15,26,52,.96)); border:1px solid rgba(116,150,220,.17); border-radius:18px; box-shadow:0 16px 40px rgba(0,0,0,.22); backdrop-filter:blur(16px); }
+.studio-btn-primary { background:linear-gradient(135deg,#456de0,#3154bd); border-color:rgba(142,169,255,.35); box-shadow:0 7px 22px rgba(55,91,190,.25); }
+#page-explore,#page-team,#page-dashboard,#page-admin { max-width:1440px; }
+#page-auth { margin-top:7vh; }
+@media(max-width:760px){
+ header { width:64px; } header > div { padding:16px 7px !important; gap:20px !important; }
+ header > div > button:first-child { justify-content:center; padding:0 !important; } #header-site-title,#header-site-subtitle { display:none !important; }
+ #app-sidebar-nav .nav-btn { justify-content:center; padding:11px 5px !important; }
+ #app-sidebar-nav .sidebar-label { display:none !important; }
+ #header-auth-area { justify-content:center; } #header-auth-area > div { display:none !important; }
+ main { margin-left:64px; width:calc(100% - 64px); } #announcement-bar,footer { margin-left:64px; }
+}
+
+#page-dashboard #user-view-upload { display:none !important; }
+#admin-upload-mount #user-view-upload { display:block !important; }
