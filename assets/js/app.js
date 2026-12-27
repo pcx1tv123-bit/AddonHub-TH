@@ -424,7 +424,6 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
                 (groups[category] ||= []).push(addon);
                 return groups;
             }, {});
-            const socialsHTML = renderCreatorSocials(u);
             const adminEmailLine = isAuthorizedAdmin() ? `<p class="text-xs text-amber-300">อีเมลบัญชี: ${escapeHTML(u.email || '')}</p>` : '';
             document.getElementById('modal-creator-body').innerHTML = `
                 <div class="flex flex-col sm:flex-row sm:items-start gap-4 border-b border-indigo-500/20 pb-5">
@@ -440,7 +439,6 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
                             ${!isOwner && state.currentUser ? `<button type="button" onclick="toggleFollowCreator('${escapeHTML(email)}')" class="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold ${isFollowingCreator(email) ? 'bg-slate-700 text-white' : 'bg-amber-400 text-slate-950'}"><i data-lucide="${isFollowingCreator(email) ? 'user-check' : 'user-plus'}" class="w-4 h-4"></i>${isFollowingCreator(email) ? 'กำลังติดตาม' : 'ติดตามผู้สร้าง'}</button>` : ''}
                             ${isOwner ? `<button type="button" onclick="openEditCreatorProfile()" class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-amber-400 text-slate-950 text-xs font-bold"><i data-lucide="settings" class="w-4 h-4"></i>แก้ไขโปรไฟล์</button>` : ''}
                         </div>
-                        ${socialsHTML ? `<div class="flex flex-wrap gap-2 pt-1">${socialsHTML}</div>` : '<p class="text-xs text-slate-500">ยังไม่ได้เพิ่มช่องทาง Social</p>'}
                     </div>
                 </div>
                 <div class="space-y-3">
@@ -458,13 +456,11 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
             if (!state.currentUser) return;
             const u = getUserByEmail(state.currentUser.email);
             if (!u) return;
-            const fields = [['website','เว็บไซต์'],['discord','Discord'],['youtube','YouTube'],['facebook','Facebook'],['instagram','Instagram'],['tiktok','TikTok'],['x','X'],['github','GitHub']];
             document.getElementById('edit-creator-profile-body').innerHTML = `
                 <form onsubmit="saveCreatorProfile(event)" class="space-y-3">
                     <div class="flex items-center gap-4"><div id="creator-avatar-preview" class="w-20 h-20 rounded-2xl overflow-hidden bg-slate-800 border border-indigo-400/30 flex items-center justify-center text-2xl font-bold text-white">${u.avatarUrl ? `<img src="${escapeHTML(u.avatarUrl)}" class="w-full h-full object-cover" alt="รูปโปรไฟล์">` : escapeHTML((u.name || 'U').charAt(0).toUpperCase())}</div><label class="text-xs text-slate-300 flex-1">รูปโปรไฟล์ (PNG/JPG/WebP ไม่เกิน 1 MB)<input id="creator-edit-avatar" type="file" accept="image/png,image/jpeg,image/webp" onchange="previewCreatorAvatar(event)" class="mt-2 block w-full text-xs text-slate-300"></label></div>
                     <label class="block text-xs text-slate-300">ชื่อที่แสดง<input id="creator-edit-name" maxlength="60" value="${escapeHTML(u.name || '')}" class="mt-1 w-full rounded-xl bg-slate-950 border border-indigo-400/30 px-3 py-2 text-sm text-white"></label>
                     <label class="block text-xs text-slate-300">แนะนำตัว<input id="creator-edit-bio" maxlength="300" value="${escapeHTML(u.bio || '')}" placeholder="แนะนำตัวหรือแนวทางการสร้างผลงาน" class="mt-1 w-full rounded-xl bg-slate-950 border border-indigo-400/30 px-3 py-2 text-sm text-white"></label>
-                    <div class="grid sm:grid-cols-2 gap-3">${fields.map(([key,label]) => `<label class="block text-xs text-slate-300">${label}<input id="creator-social-${key}" type="url" value="${escapeHTML(u.socials?.[key] || '')}" placeholder="https://..." class="mt-1 w-full rounded-xl bg-slate-950 border border-indigo-400/30 px-3 py-2 text-sm text-white"></label>`).join('')}</div>
                     <div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeModal('modal-edit-creator-profile')" class="px-4 py-2 rounded-xl bg-slate-700 text-white text-sm">ยกเลิก</button><button class="px-4 py-2 rounded-xl bg-amber-400 text-slate-950 font-bold text-sm">บันทึกโปรไฟล์</button></div>
                 </form>`;
             openModal('modal-edit-creator-profile');
@@ -495,14 +491,6 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
         }
         function finishCreatorProfileSave(u) {
             u.bio = document.getElementById('creator-edit-bio').value.trim();
-            u.socials = {};
-            ['website','discord','youtube','facebook','instagram','tiktok','x','github'].forEach(key => {
-                const value = document.getElementById(`creator-social-${key}`).value.trim();
-                if (value) {
-                    const safe = safeSocialUrl(value);
-                    if (safe) u.socials[key] = safe;
-                }
-            });
             state.currentUser.name = u.name;
             state.addons.forEach(addon => { if (String(addon.authorEmail || '').toLowerCase() === u.email.toLowerCase()) addon.authorName = u.name; });
             writeState(state);
@@ -1428,11 +1416,18 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
                 createdAt: nowStr()
             };
             state.reports.unshift(newReport);
-            if (!writeState(state)) { state.reports.shift(); return; }
-            addLog(`แจ้ง${type === 'bug' ? 'บั๊ก' : 'ละเมิดกฎ'}ใน "${a.title}" (สถานะ: รอดำเนินการ)`);
+            state.notifications = Array.isArray(state.notifications) ? state.notifications : [];
+            state.notifications.unshift({
+                id: 'n-report-' + newReport.id,
+                userEmail: ADMIN_EMAIL.toLowerCase(),
+                message: `มีแจ้งปัญหาใหม่จาก ${state.currentUser.name || state.currentUser.email}: ${a.title}`,
+                type: 'admin_report', reportId: newReport.id, read: false, createdAt: nowStr()
+            });
+            if (!writeState(state)) { state.reports.shift(); state.notifications.shift(); return; }
+            addLog(`แจ้ง${type === 'bug' ? 'บั๊ก' : 'ละเมิดกฎ'}ใน "${a.title}" (ส่งถึง Admin: ${ADMIN_EMAIL})`);
             tempReportImages = [];
             closeModal('modal-report');
-            showToast('ส่งรายงานเรียบร้อยแล้ว (สถานะ: รอดำเนินการ)', 'success');
+            showToast('ส่งแจ้งปัญหาไปยังแอดมินเรียบร้อยแล้ว', 'success');
         }
 
         // ----- User Dashboard (Upload & Edit Addon) -----
@@ -1465,7 +1460,7 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
                     </div>
                     <div class="relative grid grid-cols-2 sm:grid-cols-4 gap-3 mt-7"><div class="rounded-2xl bg-black/20 border border-white/5 p-4"><div class="text-xl font-black text-white">${addonCount}</div><div class="text-xs text-slate-400 mt-1">ผลงานทั้งหมด</div></div><div class="rounded-2xl bg-black/20 border border-white/5 p-4"><div class="text-xl font-black text-white">${totalDL.toLocaleString()}</div><div class="text-xs text-slate-400 mt-1">ยอดดาวน์โหลด</div></div><div class="rounded-2xl bg-black/20 border border-white/5 p-4"><div class="text-xl font-black text-white">${getCreatorFollowers(u.email)}</div><div class="text-xs text-slate-400 mt-1">ผู้ติดตาม</div></div><div class="rounded-2xl bg-black/20 border border-white/5 p-4"><div class="text-xl font-black text-white">${escapeHTML(u.joinedAt || '-')}</div><div class="text-xs text-slate-400 mt-1">วันที่เป็นสมาชิก</div></div></div>
                 </section>
-                <section class="rounded-3xl border border-indigo-400/20 bg-[#101329] p-5 sm:p-7"><div class="flex items-center justify-between gap-3 mb-4"><div><h4 class="font-bold text-white">ช่องทางติดต่อและ Social</h4><p class="text-xs text-slate-400 mt-1">ข้อมูลนี้จะแสดงบนหน้าโปรไฟล์สาธารณะของคุณ</p></div><button onclick="openEditCreatorProfile()" class="text-xs text-amber-300 hover:text-amber-200">แก้ไขข้อมูล</button></div><div class="flex flex-wrap gap-2">${renderCreatorSocials(u) || '<span class="text-sm text-slate-500">ยังไม่ได้เพิ่มช่องทาง Social</span>'}</div></section>`;
+`;
             refreshIcons();
         }
         async function handleCoverUpload(e) {
