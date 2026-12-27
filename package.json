@@ -4,7 +4,9 @@
   "private": true,
   "scripts": {
     "build:css": "tailwindcss -c ./assets/js/tailwind.config.js -i ./src/tailwind.input.css -o ./assets/css/tailwind.generated.css --minify",
-    "watch:css": "tailwindcss -c ./assets/js/tailwind.config.js -i ./src/tailwind.input.css -o ./assets/css/tailwind.generated.css --watch"
+    "watch:css": "tailwindcss -c ./assets/js/tailwind.config.js -i ./src/tailwind.input.css -o ./assets/css/tailwind.generated.css --watch",
+    "check:syntax": "node --check assets/js/app.js",
+    "test": "npm run check:syntax && node scripts/verify-project.mjs"
   },
   "devDependencies": {
     "tailwindcss": "3.4.17"

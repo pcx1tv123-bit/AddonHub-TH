@@ -215,6 +215,51 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
         let addonHubAuth = null;
         let firebaseWriteTimer = null;
         let applyingFirebaseState = false;
+        let lastSyncedSharedState = null;
+        let firebaseWriteQueue = Promise.resolve();
+
+        function cloneJSON(value) { return JSON.parse(JSON.stringify(value ?? null)); }
+        function sharedItemKey(item, index, collection) {
+            if (item && item.id != null) return String(item.id);
+            if (collection === 'users' && item?.email) return String(item.email).toLowerCase();
+            return `${collection}:${index}`;
+        }
+        // Apply only local changes since the last server snapshot. RTDB transactions
+        // serialize concurrent writers and prevent unrelated records from being lost.
+        function mergeSharedChanges(remoteValue, baseValue, nextValue) {
+            const remote = remoteValue && typeof remoteValue === 'object' ? cloneJSON(remoteValue) : {};
+            const base = baseValue && typeof baseValue === 'object' ? baseValue : {};
+            const next = nextValue && typeof nextValue === 'object' ? nextValue : {};
+            const arrayKeys = ['users','addons','reports','notifications','announcements','loginLogs','logs'];
+            for (const key of arrayKeys) {
+                const before = Array.isArray(base[key]) ? base[key] : [];
+                const after = Array.isArray(next[key]) ? next[key] : [];
+                const beforeMap = new Map(before.map((v,i) => [sharedItemKey(v,i,key), v]));
+                const afterMap = new Map(after.map((v,i) => [sharedItemKey(v,i,key), v]));
+                const merged = new Map((Array.isArray(remote[key]) ? remote[key] : []).map((v,i) => [sharedItemKey(v,i,key), v]));
+                for (const [id, oldItem] of beforeMap) {
+                    if (!afterMap.has(id)) merged.delete(id);
+                    else if (JSON.stringify(oldItem) !== JSON.stringify(afterMap.get(id))) merged.set(id, cloneJSON(afterMap.get(id)));
+                }
+                for (const [id, newItem] of afterMap) if (!beforeMap.has(id)) merged.set(id, cloneJSON(newItem));
+                remote[key] = Array.from(merged.values());
+            }
+            const beforeSettings = base.settings && typeof base.settings === 'object' ? base.settings : {};
+            const afterSettings = next.settings && typeof next.settings === 'object' ? next.settings : {};
+            const remoteSettings = remote.settings && typeof remote.settings === 'object' ? remote.settings : {};
+            for (const key of new Set([...Object.keys(beforeSettings), ...Object.keys(afterSettings)])) {
+                if (JSON.stringify(beforeSettings[key]) !== JSON.stringify(afterSettings[key])) {
+                    if (Object.prototype.hasOwnProperty.call(afterSettings, key)) remoteSettings[key] = cloneJSON(afterSettings[key]);
+                    else delete remoteSettings[key];
+                }
+            }
+            remote.settings = remoteSettings;
+            for (const key of Object.keys(next)) {
+                if (key === 'currentUser' || key === 'settings' || arrayKeys.includes(key)) continue;
+                if (JSON.stringify(base[key]) !== JSON.stringify(next[key])) remote[key] = cloneJSON(next[key]);
+            }
+            return remote;
+        }
         function initAddonHubFirebase() {
             try {
                 // The bundled config is the source of truth. Ignore stale browser config
@@ -259,9 +304,16 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
             clearTimeout(firebaseWriteTimer);
             const payload = serializableSharedState(source);
             firebaseWriteTimer = setTimeout(() => {
-                addonHubDb.ref('addonhub_th/sharedState').set(payload).catch(err => {
-                    console.error('Firebase save failed:', err);
-                    showToast('บันทึก Firebase ไม่สำเร็จ กรุณาตรวจสอบการตั้งค่าและสิทธิ์ฐานข้อมูล', 'warning');
+                const base = lastSyncedSharedState ? cloneJSON(lastSyncedSharedState) : {};
+                const dbRef = addonHubDb.ref('addonhub_th/sharedState');
+                firebaseWriteQueue = firebaseWriteQueue.then(async () => {
+                    const result = await dbRef.transaction(current => mergeSharedChanges(current, base, payload), undefined, false);
+                    if (!result.committed) throw new Error('Firebase transaction was not committed');
+                    lastSyncedSharedState = serializableSharedState(result.snapshot.val() || {});
+                    console.info('[AddonHub Firebase] Transaction saved successfully');
+                }).catch(err => {
+                    console.error('[AddonHub Firebase] Save transaction failed:', err);
+                    showToast('บันทึก Firebase ไม่สำเร็จ กรุณาตรวจสอบ Database Rules และสิทธิ์บัญชี', 'warning');
                 });
             }, 250);
         }
@@ -284,11 +336,13 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
                         state.logs = [];
                         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
                     }
+                    lastSyncedSharedState = serializableSharedState(state);
                     if (typeof renderAdminDashboard === 'function' && isAuthorizedAdmin()) renderAdminDashboard();
                     if (typeof renderExploreGrid === 'function') renderExploreGrid();
                     return;
                 }
                 const beforeIds = new Set((state.notifications || []).map(n => n.id));
+                lastSyncedSharedState = serializableSharedState(remote);
                 const localUser = state.currentUser;
                 applyingFirebaseState = true;
                 Object.assign(state, remote, { currentUser: localUser });
@@ -653,7 +707,9 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
         }
         function addLog(action) {
             const actor = state.currentUser ? state.currentUser.email : 'guest';
-            state.logs.unshift({ id: 'l' + Date.now(), time: nowStr(), actor, action });
+            state.logs = Array.isArray(state.logs) ? state.logs : [];
+            state.logs.unshift({ id: 'l' + Date.now() + Math.floor(Math.random() * 1000), time: nowStr(), actor, action });
+            state.logs = state.logs.slice(0, 1000);
             writeState(state);
         }
         function pushNotification(userEmail, message) {
@@ -749,7 +805,10 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
                 key: 'admin', label: 'Admin', th: 'แอดมิน', icon: '👑',
                 cls: 'bg-amber-400/20 text-amber-300 border-amber-400/45'
             };
-            if (u && (String(u.rank || '').toLowerCase() === 'vip' || String(u.role || '').toLowerCase() === 'vip')) return {
+            const assignedRank = String(u?.rank || u?.role || 'member').toLowerCase();
+            if (assignedRank === 'mod') return { key: 'mod', label: 'Moderator', th: 'ทีมงานตรวจสอบ', icon: '🛡', cls: 'bg-purple-500/20 text-purple-300 border-purple-400/45' };
+            if (assignedRank === 'verified') return { key: 'verified', label: 'Verified', th: 'นักสร้างยืนยันตัวตน', icon: '✔', cls: 'bg-sky-500/20 text-sky-300 border-sky-400/45' };
+            if (assignedRank === 'vip') return {
                 key: 'vip', label: 'VIP', th: 'VIP', icon: '💎',
                 cls: 'bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-400/45'
             };
@@ -965,15 +1024,15 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
                 else navAdmin.classList.add('hidden');
                 const unreadCount = getMyNotifications().filter(n => !n.read).length;
                 authArea.innerHTML = `
-                    <button onclick="toggleNotifDropdown()" title="การแจ้งเตือน" class="relative p-2 rounded-xl bg-[#13152a] border border-indigo-500/25 text-indigo-200 hover:text-amber-300 transition">
+                    <button onclick="toggleNotifDropdown()" title="การแจ้งเตือน" class="relative self-center p-2 rounded-xl bg-[#13152a] border border-indigo-500/25 text-indigo-200 hover:text-amber-300 transition">
                         <i data-lucide="bell" class="w-4 h-4"></i>
                         ${unreadCount > 0 ? `<span class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">${unreadCount}</span>` : ''}
                     </button>
-                    <div class="hidden sm:flex items-center gap-2 min-w-0">
+                    <div class="hidden sm:flex items-center gap-2 min-w-0 self-center">
                         <span class="text-xs font-semibold text-white leading-none whitespace-nowrap">${escapeHTML(state.currentUser.name)}</span>
                         <span class="inline-flex items-center">${getRankBadgeHTML(state.currentUser.email, true)}</span>
                     </div>
-                    <button onclick="logout()" class="px-3 py-1.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 hover:bg-rose-500/25 text-xs font-medium">ออก</button>
+                    <button onclick="logout()" class="self-center px-3 py-1.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 hover:bg-rose-500/25 text-xs font-medium">ออก</button>
                 `;
             } else {
                 navDash.classList.add('hidden');
@@ -1041,7 +1100,9 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
             } else if (!userObj.rank) {
                 userObj.rank = 'member';
             }
-            writeState(state); applyBranding();
+            writeState(state);
+            if (!restored) addLog('เข้าสู่ระบบด้วย Google สำเร็จ');
+            applyBranding();
             if (!restored) showToast(`ยินดีต้อนรับ ${userObj.name}!`, 'success');
             navigate(isAuthorizedAdmin() ? 'admin' : 'explore');
         }
@@ -1176,7 +1237,7 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
                             ${tagsHTML ? `<div class="flex flex-wrap gap-1.5 pt-0.5">${tagsHTML}</div>` : ''}
                         </div>
                         <div class="flex items-center justify-between pt-2 border-t border-indigo-500/15 text-xs text-slate-300">
-                            <span class="flex items-center gap-1"><i data-lucide="download" class="w-3.5 h-3.5 text-sky-400"></i> ${a.downloads.toLocaleString()}</span>
+                            <span class="flex items-center gap-1"><i data-lucide="download" class="w-3.5 h-3.5 text-sky-400"></i> ${(Number(a.downloads) || 0).toLocaleString()}</span>
 
                         </div>
                     </div>
@@ -1245,7 +1306,7 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
                                 ${getRankBadgeHTML(a.authorEmail)}
                                 ${getAutoTierBadgeHTML(a.authorEmail)}
                             </div>
-                            <div class="text-xs text-slate-400">อัปเดต ${escapeHTML(a.createdAt)} • <span class="text-sky-400 font-semibold">${a.downloads.toLocaleString()} ดาวน์โหลด</span></div>
+                            <div class="text-xs text-slate-400">อัปเดต ${escapeHTML(a.createdAt)} • <span class="text-sky-400 font-semibold">${(Number(a.downloads) || 0).toLocaleString()} ดาวน์โหลด</span></div>
                             ${(a.tags && a.tags.length > 0) ? `
                                 <div class="flex flex-wrap gap-1.5 pt-1">
                                     ${a.tags.map(t => `<button type="button" onclick="filterByTag('${escapeHTML(t).replace(/'/g, "\\'")}')" class="px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-300 text-[11px] hover:bg-sky-500/25 transition">${escapeHTML(t)}</button>`).join('')}
@@ -2275,7 +2336,7 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
         function renderAdminDashboard() {
             if (!isAuthorizedAdmin()) return;
             const totalLogins = state.users.reduce((s, u) => s + (u.loginCount || 0), 0);
-            const totalDL = state.addons.reduce((s, a) => s + a.downloads, 0);
+            const totalDL = state.addons.reduce((s, a) => s + (Number(a.downloads) || 0), 0);
             const allRevs = state.addons.flatMap(a => a.reviews.map(r => ({ ...r, addonTitle: a.title })));
             const avgSite = allRevs.length ? (allRevs.reduce((s, r) => s + r.stars, 0) / allRevs.length).toFixed(1) : '0.0';
             const pendingReps = state.reports.filter(r => r.status !== 'แก้ไขเสร็จแล้ว').length;
@@ -2300,7 +2361,7 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
                 state.addons.filter(a => a.category === c).reduce((sum, a) => sum + (Number(a.downloads) || 0), 0)
             ));
             if (chartEl) chartEl.innerHTML = categories.length ? categories.map(c => {
-                const sum = state.addons.filter(a => a.category === c).reduce((s, a) => s + a.downloads, 0);
+                const sum = state.addons.filter(a => a.category === c).reduce((s, a) => s + (Number(a.downloads) || 0), 0);
                 const pct = Math.round((sum / maxDL) * 100);
                 return `
                     <div class="space-y-1">
@@ -2316,7 +2377,7 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
                         <span class="w-6 h-6 rounded-lg bg-amber-400/20 text-amber-300 font-bold flex items-center justify-center shrink-0">${i + 1}</span>
                         <span class="text-white font-medium truncate">${escapeHTML(a.title)}</span>
                     </div>
-                    <span class="text-sky-400 font-semibold shrink-0 ml-2">${a.downloads.toLocaleString()}</span>
+                    <span class="text-sky-400 font-semibold shrink-0 ml-2">${(Number(a.downloads) || 0).toLocaleString()}</span>
                 </div>`).join('') : '<div class="text-sm text-slate-500 text-center py-6">ยังไม่มีผลงานในฐานข้อมูล</div>';
 
             const addonsTbody = document.getElementById('admin-addons-tbody');
@@ -2325,7 +2386,7 @@ const STORAGE_KEY = 'addonhub_th_v7_team_discord_state';
                     <td class="py-3 font-medium text-white">${escapeHTML(a.title)}</td>
                     <td class="py-3 text-indigo-200/70">${escapeHTML(a.category)} / ${escapeHTML(a.version)}</td>
                     <td class="py-3 text-slate-300"><div class="flex flex-wrap items-center gap-1.5"><span>${escapeHTML(a.authorName)}</span> ${getRankBadgeHTML(a.authorEmail, true)}</div></td>
-                    <td class="py-3 text-right text-sky-400 font-semibold">${a.downloads.toLocaleString()}</td>
+                    <td class="py-3 text-right text-sky-400 font-semibold">${(Number(a.downloads) || 0).toLocaleString()}</td>
                     <td class="py-3 text-right text-amber-400">★ ${getAvgRating(a).toFixed(1)} (${a.reviews.length})</td>
                     <td class="py-3 text-center">
                         <button onclick="toggleAdminPick('${escapeHTML(a.id)}')" class="px-2.5 py-1 rounded-lg text-[11px] font-medium border ${a.isAdminPick ? 'bg-amber-400 text-slate-950 border-amber-300' : 'bg-[#0b0c18] text-slate-400 border-indigo-500/25'}">
